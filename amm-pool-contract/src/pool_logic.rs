@@ -241,12 +241,34 @@ mod tests {
     }
 
     #[test]
+    fn calculate_amount_out_pins_boundary_and_non_boundary_behaviour() {
+        // Boundary input: minimal non-zero reserves with zero amount_in returns 0.
+        assert_eq!(calculate_amount_out(1, 0, 1), 0);
+
+        // Representative non-boundary inputs:
+        // 2000 * 500 / (1000 + 500) = 1_000_000 / 1500 = 666 (truncated toward zero).
+        assert_eq!(calculate_amount_out(2000, 500, 1000), 666);
+        // Exact division: 1000 * 250 / (1000 + 250) = 250_000 / 1250 = 200.
+        assert_eq!(calculate_amount_out(1000, 250, 1000), 200);
+    }
+
+    #[test]
     fn test_check_slippage_passing_and_failing() {
         assert!(check_slippage(100, 90).is_ok());
         assert!(check_slippage(100, 100).is_ok());
 
         let err = check_slippage(99, 100);
         assert_eq!(err, Err(Error::SlippageExceeded));
+    }
+
+    #[test]
+    fn check_slippage_pins_boundary_and_non_boundary_behaviour() {
+        // Boundary input: zero output meeting a zero minimum succeeds.
+        assert_eq!(check_slippage(0, 0), Ok(()));
+
+        // Representative non-boundary inputs: above minimum succeeds, below fails.
+        assert_eq!(check_slippage(250, 100), Ok(()));
+        assert_eq!(check_slippage(50, 100), Err(Error::SlippageExceeded));
     }
 
     #[test]
