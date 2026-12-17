@@ -831,4 +831,59 @@ mod tests {
         let over_cap = prime_count(10000);
         assert_eq!(at_cap, over_cap);
     }
+
+    // ── Contract entry point boundary tests (#1200-#1203) ─────────────
+
+    #[test]
+    fn run_matmul_trace_boundary_and_non_boundary() {
+        let env = super::Env::default();
+        let contract_id = env.register(super::BloatContract, ());
+        let client = super::BloatContractClient::new(&env, &contract_id);
+
+        assert_eq!(client.run_matmul_trace(&0, &0), 0);
+
+        let trace = client.run_matmul_trace(&1, &2);
+        assert_ne!(trace, 0);
+        assert_eq!(client.run_matmul_trace(&1, &2), trace);
+    }
+
+    #[test]
+    fn run_crc16_ccitt_boundary_and_non_boundary() {
+        let env = super::Env::default();
+        let contract_id = env.register(super::BloatContract, ());
+        let client = super::BloatContractClient::new(&env, &contract_id);
+
+        // CRC-16/CCITT-FALSE initializes to 0xFFFF, so empty input returns 0xFFFF.
+        let empty = super::Bytes::new(&env);
+        assert_eq!(client.run_crc16_ccitt(&empty), 0xFFFF);
+
+        let check_value = super::Bytes::from_slice(&env, b"123456789");
+        assert_eq!(client.run_crc16_ccitt(&check_value), 0x29B1);
+    }
+
+    #[test]
+    fn run_murmur3_32_boundary_and_non_boundary() {
+        let env = super::Env::default();
+        let contract_id = env.register(super::BloatContract, ());
+        let client = super::BloatContractClient::new(&env, &contract_id);
+
+        let empty = super::Bytes::new(&env);
+        assert_eq!(client.run_murmur3_32(&empty, &0), 0);
+
+        let sample = super::Bytes::from_slice(&env, b"hello");
+        assert_eq!(client.run_murmur3_32(&sample, &0), 0x248b_fa47);
+    }
+
+    #[test]
+    fn run_rle_length_boundary_and_non_boundary() {
+        let env = super::Env::default();
+        let contract_id = env.register(super::BloatContract, ());
+        let client = super::BloatContractClient::new(&env, &contract_id);
+
+        let empty = super::Bytes::new(&env);
+        assert_eq!(client.run_rle_length(&empty), 0);
+
+        let sample = super::Bytes::from_slice(&env, &[1, 1, 2, 3, 3, 3]);
+        assert_eq!(client.run_rle_length(&sample), 6);
+    }
 }
