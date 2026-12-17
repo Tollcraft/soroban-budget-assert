@@ -18,24 +18,6 @@ Instead, please report security vulnerabilities privately using **GitHub Private
 ### Public Community Channels
 For general questions and community discussions, you can reach out via Telegram at `https://t.me/+Gflo5jZStw1jMjE0` or Discord at `https://discord.gg/5aprtMSyR`. Please note that these are public channels and must **not** be used to disclose sensitive security vulnerabilities.
 
-## Untrusted Forks and Editor Auto-Run
-
-Malicious forks of this repository have added `.vscode/tasks.json` tasks with
-`"runOn": "folderOpen"` and `.vscode/settings.json` with
-`"task.allowAutomaticTasks": true`. Opening such a fork in VS Code can run code
-without asking.
-
-- Inspect `.vscode/` before you open any fork or PR branch in VS Code, Cursor,
-or a similar editor.
-- Keep `task.allowAutomaticTasks` set to `off` in your user settings and open
-unfamiliar code in Restricted Mode.
-- Commits in those forks used the names of real maintainers but were unsigned.
-Do not trust a commit because it shows a maintainer's name.
-- The CI malware scan (`.github/scripts/malware_scan.py`) flags both patterns.
-
-If you find either pattern in a PR or fork, report it privately as described
-above.
-
 ## Audit Status
 **DISCLAIMER**: This project is an MVP developer tool and is **UNAUDITED**. 
 Do not use this software in production environments to govern significant financial value without conducting your own independent security review and audit.
