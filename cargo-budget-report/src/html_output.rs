@@ -187,6 +187,22 @@ mod tests {
     }
 
     #[test]
+    fn html_empty_report_renders_valid_page_and_empty_state() {
+        let html = render_html(&[], false);
+        assert!(html.starts_with("<!doctype html>"));
+        assert!(html.contains("<html lang=\"en\">"));
+        assert!(html.contains("</html>"));
+        assert!(html.contains("<head>"));
+        assert!(html.contains("</head>"));
+        assert!(html.contains("<body>"));
+        assert!(html.contains("</body>"));
+        assert!(html.contains("<p class=\"empty\">"));
+        assert!(html.contains("No measurements were recorded"));
+        assert!(!html.contains("<table>"));
+        assert!(!html.contains("<tbody>"));
+    }
+
+    #[test]
     fn empty_report_renders_valid_page_with_empty_state() {
         let html = render_html(&[], false);
         assert!(html.starts_with("<!doctype html>"));
