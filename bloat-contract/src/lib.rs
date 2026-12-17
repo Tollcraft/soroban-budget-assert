@@ -832,6 +832,51 @@ mod tests {
         assert_eq!(at_cap, over_cap);
     }
 
+    // ── Contract entry point boundary tests (#1193-#1196) ─────────────
+
+    #[test]
+    fn run_modpow_boundary_and_non_boundary() {
+        let env = super::Env::default();
+        let contract_id = env.register(super::BloatContract, ());
+        let client = super::BloatContractClient::new(&env, &contract_id);
+
+        assert_eq!(client.run_modpow(&0, &0, &0), 0);
+        assert_eq!(client.run_modpow(&2, &10, &1000), 24);
+    }
+
+    #[test]
+    fn run_binary_gcd_boundary_and_non_boundary() {
+        let env = super::Env::default();
+        let contract_id = env.register(super::BloatContract, ());
+        let client = super::BloatContractClient::new(&env, &contract_id);
+
+        assert_eq!(client.run_binary_gcd(&0, &5), 5);
+        assert_eq!(client.run_binary_gcd(&54, &24), 6);
+    }
+
+    #[test]
+    fn run_insertion_sort_median_boundary_and_non_boundary() {
+        let env = super::Env::default();
+        let contract_id = env.register(super::BloatContract, ());
+        let client = super::BloatContractClient::new(&env, &contract_id);
+
+        let empty = super::Bytes::new(&env);
+        assert_eq!(client.run_insertion_sort_median(&empty), 0);
+
+        let sample = super::Bytes::from_slice(&env, &[5, 1, 4, 2, 3]);
+        assert_eq!(client.run_insertion_sort_median(&sample), 3);
+    }
+
+    #[test]
+    fn run_fib_sum_boundary_and_non_boundary() {
+        let env = super::Env::default();
+        let contract_id = env.register(super::BloatContract, ());
+        let client = super::BloatContractClient::new(&env, &contract_id);
+
+        assert_eq!(client.run_fib_sum(&0), 0);
+        assert_eq!(client.run_fib_sum(&6), 12);
+    }
+
     // ── Contract entry point boundary tests (#1200-#1203) ─────────────
 
     #[test]
