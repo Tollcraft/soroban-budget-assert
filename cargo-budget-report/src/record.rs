@@ -664,6 +664,51 @@ mod tests {
         assert!(entries.contains_key(&simulate_key("testnet", "alice", "pkg", "f")));
     }
 
+    struct StubTransport;
+
+    impl Transport for StubTransport {
+        fn deploy_contract(
+            &mut self,
+            _wasm_path: &Path,
+            _source: &str,
+            _network: &str,
+            _package_name: &str,
+        ) -> anyhow::Result<String> {
+            Ok("STUB".to_string())
+        }
+
+        fn build_invoke_xdr(
+            &mut self,
+            _contract_id: &str,
+            _source: &str,
+            _network: &str,
+            _function: &str,
+            _func_args: &[String],
+            _package: &str,
+        ) -> anyhow::Result<String> {
+            Ok("STUB".to_string())
+        }
+
+        fn simulate_transaction(
+            &mut self,
+            _b64_xdr: &str,
+            _source: &str,
+            _network: &str,
+            _package: &str,
+            _function: &str,
+        ) -> anyhow::Result<Value> {
+            Ok(json!(null))
+        }
+    }
+
+    #[test]
+    fn into_fixture_on_stub_transport_is_empty_at_current_version() {
+        let fixture = RecordingTransport::new(StubTransport).into_fixture();
+        assert_eq!(fixture.fixture_version, crate::fixture::FIXTURE_VERSION);
+        assert_eq!(fixture.fixture_version, 1);
+        assert!(fixture.entries.is_empty());
+    }
+
     #[test]
     fn fixture_rejects_wrong_version() {
         let tmp = tempfile::NamedTempFile::new().unwrap();

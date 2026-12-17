@@ -707,6 +707,52 @@ cpu_limit = 5_000_000
         );
     }
 
+    #[test]
+    fn closest_match_tie_breaking_order() {
+        // Equal minimum distances always resolve to the first candidate in
+        // the given order, so suggestions are stable across runs.
+        assert_eq!(closest_match("aa", &["ab", "ba"]), Some("ab".to_string()));
+        assert_eq!(closest_match("aa", &["ba", "ab"]), Some("ba".to_string()));
+        assert_eq!(
+            closest_match("cat", &["bat", "cot", "cut"]),
+            Some("bat".to_string())
+        );
+        assert_eq!(
+            closest_match("cat", &["cut", "cot", "bat"]),
+            Some("cut".to_string())
+        );
+    }
+
+    #[test]
+    fn closest_match_handles_unicode_without_panics() {
+        // Distances are measured in chars, not bytes, so multi-byte UTF-8
+        // input never slices inside a code point or panics.
+        assert_eq!(closest_match("cafè", &["cafe"]), Some("cafe".to_string()));
+        assert_eq!(
+            closest_match("tolerancé", &["tolerance"]),
+            Some("tolerance".to_string())
+        );
+        assert_eq!(
+            closest_match("marg😀n", &["margin"]),
+            Some("margin".to_string())
+        );
+        assert_eq!(
+            closest_match("日本語", &["日本語!"]),
+            Some("日本語!".to_string())
+        );
+        assert_eq!(closest_match("café", &["日本語の名前"]), None);
+    }
+
+    #[test]
+    fn closest_match_prunes_candidates_beyond_threshold_by_length() {
+        // Length difference alone exceeds the threshold, so no candidate can
+        // be within the edit budget.
+        assert_eq!(closest_match("abcd", &["ab"]), None);
+        assert_eq!(closest_match("abcde", &["ab"]), None);
+        // At the boundary the candidate is still considered and suggested.
+        assert_eq!(closest_match("abcde", &["abcd"]), Some("abcd".to_string()));
+    }
+
     // ── validate_budget_toml success path and error combination ───────
 
     #[test]
