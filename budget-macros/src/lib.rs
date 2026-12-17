@@ -1152,7 +1152,7 @@ fn instrument_exit_paths(
     input_fn: &mut ItemFn,
     prelude: proc_macro2::TokenStream,
     assertion: proc_macro2::TokenStream,
-) -> Option<TokenStream> {
+) -> Option<proc_macro2::TokenStream> {
     let mut rewriter = ReturnRewriter {
         assertion: assertion.clone(),
         macro_returns: Vec::new(),
@@ -1166,10 +1166,10 @@ fn instrument_exit_paths(
             .iter()
             .map(|span| syn::Error::new(*span, MACRO_RETURN_ERROR).to_compile_error());
         // Emit the untouched function too, so the only error reported is ours.
-        return Some(TokenStream::from(quote! {
+        return Some(quote! {
             #(#errors)*
             #original_fn
-        }));
+        });
     }
 
     // A trailing expression is the function's value (e.g. `Ok(())`), so it has to
@@ -1213,7 +1213,7 @@ fn instrument_exit_paths(
 
     *input_fn.block = match syn::parse2(new_block) {
         Ok(block) => block,
-        Err(e) => return Some(TokenStream::from(e.into_compile_error())),
+        Err(e) => return Some(e.into_compile_error()),
     };
     // A body ending in `return`/`panic!` makes the trailing assertion
     // unreachable, so the `#[allow(unreachable_code)]` above sits on that
@@ -1369,7 +1369,7 @@ fn generate_budget_assert(spec: BudgetSpec, mut input_fn: ItemFn, fn_label: &str
     };
 
     if let Some(tokens) = instrument_exit_paths(&mut input_fn, prelude, assertion) {
-        return tokens;
+        return tokens.into();
     }
 
     TokenStream::from(quote! {
@@ -1507,9 +1507,9 @@ fn generate_bytes_proxy_assert(
     metric_label: &str,
     metric_phrase: &str,
     fn_label: &str,
-) -> TokenStream {
+) -> proc_macro2::TokenStream {
     if let Err(error) = validate_env_vars(&spec.limit) {
-        return TokenStream::from(error.to_compile_error());
+        return error.to_compile_error();
     }
 
     let limit_expr = generate_limit_expr(&spec.limit, metric_label);
@@ -1543,8 +1543,30 @@ fn generate_bytes_proxy_assert(
         return tokens;
     }
 
-    TokenStream::from(quote! {
+    quote! {
         #input_fn
+    }
+}
+
+/// Expands `#[budget_write_bytes_lt]` on `proc_macro2` tokens so unit tests can
+/// exercise the empty-attribute and representative expansion paths without a
+/// live proc-macro bridge.
+fn budget_write_bytes_lt_impl(
+    attr: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
+    let spec = match syn::parse2::<StandaloneSpec>(attr) {
+        Ok(s) => s,
+        Err(e) => return e.to_compile_error(),
+    };
+    expand_targets_inner(item, |input_fn, fn_label| {
+        generate_bytes_proxy_assert(
+            spec.clone(),
+            input_fn,
+            "budget_write_bytes_lt",
+            "Write bytes cost (memory proxy)",
+            fn_label,
+        )
     })
 }
 
@@ -1558,16 +1580,26 @@ fn generate_bytes_proxy_assert(
 /// has a local `env` variable.
 #[proc_macro_attribute]
 pub fn budget_write_bytes_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let spec = match syn::parse::<StandaloneSpec>(attr) {
+    budget_write_bytes_lt_impl(attr.into(), item.into()).into()
+}
+
+/// Expands `#[budget_read_bytes_lt]` on `proc_macro2` tokens so unit tests can
+/// exercise the empty-attribute and representative expansion paths without a
+/// live proc-macro bridge.
+fn budget_read_bytes_lt_impl(
+    attr: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
+    let spec = match syn::parse2::<StandaloneSpec>(attr) {
         Ok(s) => s,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
+        Err(e) => return e.to_compile_error(),
     };
-    expand_targets(item, |input_fn, fn_label| {
+    expand_targets_inner(item, |input_fn, fn_label| {
         generate_bytes_proxy_assert(
             spec.clone(),
             input_fn,
-            "budget_write_bytes_lt",
-            "Write bytes cost (memory proxy)",
+            "budget_read_bytes_lt",
+            "Read bytes cost (memory proxy)",
             fn_label,
         )
     })
@@ -1631,19 +1663,7 @@ pub fn budget_write_bytes_lt(attr: TokenStream, item: TokenStream) -> TokenStrea
 /// ```
 #[proc_macro_attribute]
 pub fn budget_read_bytes_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let spec = match syn::parse::<StandaloneSpec>(attr) {
-        Ok(s) => s,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
-    };
-    expand_targets(item, |input_fn, fn_label| {
-        generate_bytes_proxy_assert(
-            spec.clone(),
-            input_fn,
-            "budget_read_bytes_lt",
-            "Read bytes cost (memory proxy)",
-            fn_label,
-        )
-    })
+    budget_read_bytes_lt_impl(attr.into(), item.into()).into()
 }
 
 /// Asserts that the number of events emitted by `env` stays under `N`.
@@ -1713,7 +1733,7 @@ fn generate_events_assert(
     };
 
     if let Some(tokens) = instrument_exit_paths(&mut input_fn, prelude, assertion) {
-        return tokens;
+        return tokens.into();
     }
 
     TokenStream::from(quote! {
@@ -1785,7 +1805,7 @@ fn generate_ledger_entries_assert(
     };
 
     if let Some(tokens) = instrument_exit_paths(&mut input_fn, prelude, assertion) {
-        return tokens;
+        return tokens.into();
     }
 
     TokenStream::from(quote! {
@@ -2261,8 +2281,8 @@ pub fn budget_scaling(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[cfg(test)]
 mod tests {
     use super::{
-        expand_targets_inner, resolve_env_file_at_expansion, BudgetLimit, BudgetSpec,
-        StandaloneSpec,
+        budget_read_bytes_lt_impl, budget_write_bytes_lt_impl, expand_targets_inner,
+        resolve_env_file_at_expansion, BudgetLimit, BudgetSpec, StandaloneSpec,
     };
     use quote::quote;
     use syn::parse_str;
@@ -2291,6 +2311,97 @@ mod tests {
     fn a_directory_is_not_accepted_as_an_env_file() {
         // `is_file()` must gate every candidate, so `src` (a directory) is a miss.
         assert!(resolve_env_file_at_expansion("src").is_none());
+    }
+
+    // ── bytes proxy macros (#1207, #1208) ─────────────────────────────────
+    //
+    // Each macro must reject an empty attribute with a compile error and must
+    // expand a representative literal limit into a memory-bytes assertion.
+
+    #[test]
+    fn budget_write_bytes_lt_rejects_an_empty_attribute() {
+        let output = budget_write_bytes_lt_impl(quote! {}, quote! {});
+        let rendered = output.to_string();
+        assert!(
+            rendered.contains("compile_error"),
+            "empty write-bytes attribute must emit a compile error: {rendered}"
+        );
+        assert!(
+            rendered.contains("expected an integer literal"),
+            "empty write-bytes attribute must name the accepted limit forms: {rendered}"
+        );
+    }
+
+    #[test]
+    fn budget_write_bytes_lt_expands_a_representative_limit() {
+        let output = budget_write_bytes_lt_impl(
+            quote! { 4_096 },
+            quote! {
+                fn test_write_budget() {
+                    let env = ();
+                }
+            },
+        );
+        let rendered = output.to_string();
+        assert!(
+            !rendered.contains("compile_error"),
+            "a literal write-bytes limit must expand cleanly: {rendered}"
+        );
+        assert!(
+            rendered.contains("memory_bytes_cost"),
+            "expansion must assert the memory-bytes proxy: {rendered}"
+        );
+        assert!(
+            rendered.contains("Write bytes cost (memory proxy)"),
+            "expansion must keep the write-bytes diagnostic label: {rendered}"
+        );
+        assert!(
+            rendered.contains("test_write_budget"),
+            "expansion must preserve the annotated function"
+        );
+    }
+
+    #[test]
+    fn budget_read_bytes_lt_rejects_an_empty_attribute() {
+        let output = budget_read_bytes_lt_impl(quote! {}, quote! {});
+        let rendered = output.to_string();
+        assert!(
+            rendered.contains("compile_error"),
+            "empty read-bytes attribute must emit a compile error: {rendered}"
+        );
+        assert!(
+            rendered.contains("expected an integer literal"),
+            "empty read-bytes attribute must name the accepted limit forms: {rendered}"
+        );
+    }
+
+    #[test]
+    fn budget_read_bytes_lt_expands_a_representative_limit() {
+        let output = budget_read_bytes_lt_impl(
+            quote! { 4_096 },
+            quote! {
+                fn test_read_budget() {
+                    let env = ();
+                }
+            },
+        );
+        let rendered = output.to_string();
+        assert!(
+            !rendered.contains("compile_error"),
+            "a literal read-bytes limit must expand cleanly: {rendered}"
+        );
+        assert!(
+            rendered.contains("memory_bytes_cost"),
+            "expansion must assert the memory-bytes proxy: {rendered}"
+        );
+        assert!(
+            rendered.contains("Read bytes cost (memory proxy)"),
+            "expansion must keep the read-bytes diagnostic label: {rendered}"
+        );
+        assert!(
+            rendered.contains("test_read_budget"),
+            "expansion must preserve the annotated function"
+        );
     }
 
     // ── `tests/ui/no_arg.rs` (#643) ────────────────────────────────────────
