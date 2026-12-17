@@ -216,3 +216,102 @@ fn reachability_check_names_an_orphan_under_a_bin_root() {
         "expected the bin submodule orphan to be named, got: {stdout}"
     );
 }
+
+/// Build a scratch tree with a pinned manifest and a compatibility section in
+/// `README.md`. `protocol` is the pinned protocol number the README records.
+fn setup_compatibility_tree(dir: &Path, protocol: u32) {
+    let scripts = dir.join(".github").join("scripts");
+    fs::create_dir_all(&scripts).unwrap();
+    fs::copy(
+        repo_root()
+            .join(".github")
+            .join("scripts")
+            .join("check-compatibility-docs.sh"),
+        scripts.join("check-compatibility-docs.sh"),
+    )
+    .unwrap();
+
+    fs::write(
+        dir.join("Cargo.toml"),
+        r#"[package]
+name = "scratch"
+version = "0.1.0"
+
+[dependencies]
+soroban-sdk = "29.0.1"
+stellar-xdr = { version = "28.0.0", features = ["std"] }
+"#,
+    )
+    .unwrap();
+
+    let readme = format!(
+        r#"# Scratch
+
+## ⚙️ Supported Versions & Compatibility
+
+Pins: `soroban-sdk` `29.0.1` and `stellar-xdr` `28.0.0`.
+
+- **Pinned protocol**: **Protocol {protocol}** — the protocol the manifests require.
+- **Observed live protocol**: mainnet 29, testnet 30 — observed 2026-11-21.
+- **Re-checking the observation**: recorded here for manual re-derivation.
+
+  ```bash
+  curl -sS -X POST https://mainnet.sorobanrpc.com -d '{{"method":"getNetwork"}}'
+  curl -sS https://horizon.stellar.org/
+  ```
+
+### What "Supported" means here
+
+Text.
+"#
+    );
+    fs::write(dir.join("README.md"), readme).unwrap();
+}
+
+fn run_compatibility_check(dir: &Path) -> std::process::Output {
+    Command::new("bash")
+        .arg(".github/scripts/check-compatibility-docs.sh")
+        .current_dir(dir)
+        .output()
+        .expect("bash should run check-compatibility-docs.sh")
+}
+
+#[test]
+fn check_compatibility_docs_exits_nonzero_on_mismatch() {
+    // Pinned protocol disagrees with the stellar-xdr major (28).
+    let tmp = tempfile::tempdir().expect("create tempdir");
+    let dir = tmp.path();
+    setup_compatibility_tree(dir, 21);
+
+    let output = run_compatibility_check(dir);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "a protocol mismatch must exit 1.\nstdout: {stdout}\nstderr: {stderr}"
+    );
+    let combined = format!("{stdout}{stderr}");
+    assert!(
+        combined.contains("mismatch") && combined.contains("21") && combined.contains("28"),
+        "expected a mismatch message naming 21 and 28, got:\nstdout: {stdout}\nstderr: {stderr}"
+    );
+}
+
+#[test]
+fn check_compatibility_docs_exits_zero_on_match() {
+    let tmp = tempfile::tempdir().expect("create tempdir");
+    let dir = tmp.path();
+    setup_compatibility_tree(dir, 28);
+
+    let output = run_compatibility_check(dir);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "matching pins and protocol must exit 0.\nstdout: {stdout}\nstderr: {stderr}"
+    );
+}

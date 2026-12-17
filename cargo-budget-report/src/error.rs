@@ -219,6 +219,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn all_error_variants_map_to_correct_exit_codes() {
+        let toml_err = toml::from_str::<toml::Value>("not = valid toml !!")
+            .expect_err("malformed TOML should fail to parse");
+        let json_err = serde_json::from_str::<serde_json::Value>("")
+            .expect_err("empty JSON should fail to parse");
+        let io_err = std::io::Error::other("io failure");
+
+        let cases: Vec<(&str, Error, i32)> = vec![
+            ("Io", Error::Io(io_err), 1),
+            ("Xdr", Error::Xdr("xdr".into()), 1),
+            ("Json", Error::Json(json_err), 3),
+            ("Toml", Error::Toml(toml_err), 3),
+            ("MissingField", Error::MissingField("field".into()), 3),
+            ("Rpc", Error::Rpc("rpc".into()), 6),
+            ("CommandFailed", Error::CommandFailed("cmd".into()), 6),
+            ("Message", Error::Message("msg".into()), 1),
+        ];
+
+        for (name, error, expected) in cases {
+            assert_eq!(
+                error.exit_code(),
+                expected,
+                "Error::{name} must map to exit code {expected}"
+            );
+        }
+    }
+
+    #[test]
     fn config_errors_map_to_config_exit_code() {
         let toml_err = toml::from_str::<toml::Value>("not = valid toml !!").unwrap_err();
         assert_eq!(Error::Toml(toml_err).exit_code(), EXIT_CONFIG_ERROR);
