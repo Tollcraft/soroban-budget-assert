@@ -384,3 +384,19 @@ fn wasm_map_operations_with_zero_size_return_zero() {
     assert_eq!(client.map_remove(&0), 0);
     assert_eq!(client.map_iterate(&0), 0);
 }
+
+#[test]
+fn map_get_size_three_returns_three() {
+    let env = Env::default();
+    let client = native_client(&env);
+
+    assert_eq!(client.map_get(&3), 3);
+}
+
+#[test]
+fn map_remove_size_three_returns_three() {
+    let env = Env::default();
+    let client = native_client(&env);
+
+    assert_eq!(client.map_remove(&3), 3);
+}

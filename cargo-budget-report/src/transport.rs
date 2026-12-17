@@ -261,6 +261,17 @@ mod tests {
     }
 
     #[test]
+    fn parse_key_pins_deploy_valid_and_missing_context_cases() {
+        let parsed = parse_key("deploy:testnet:alice:pkg").expect("expected Some(KeyParts)");
+        assert_eq!(parsed.verb, "deploy");
+        assert_eq!(parsed.network, "testnet");
+        assert_eq!(parsed.source, "alice");
+        assert_eq!(parsed.target, "pkg");
+
+        assert_eq!(parse_key("deploy:pkg"), None);
+    }
+
+    #[test]
     fn fixture_key_handles_zero_and_one_part() {
         assert_eq!(fixture_key(&[]), "");
         assert_eq!(fixture_key(&["only"]), "only");
