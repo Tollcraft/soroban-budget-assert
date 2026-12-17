@@ -100,3 +100,24 @@ fn test_cross_contract_address_raw_rust() {
     println!("CPU instructions: {}", budget.cpu_instruction_cost());
     println!("Memory bytes: {}", budget.memory_bytes_cost());
 }
+
+#[test]
+fn do_cross_contract_work_zero_iterations_returns_zero() {
+    let env = Env::default();
+    let contract_address: Address = env.register(ConstantProductPool, ());
+    let helper_address: Address = env.register(HelperContract, ());
+    let client = ConstantProductPoolClient::new(&env, &contract_address);
+
+    assert_eq!(client.do_cross_contract_work(&helper_address, &0), 0);
+}
+
+#[test]
+fn do_cross_contract_work_sums_squares_for_non_zero_n() {
+    let env = Env::default();
+    let contract_address: Address = env.register(ConstantProductPool, ());
+    let helper_address: Address = env.register(HelperContract, ());
+    let client = ConstantProductPoolClient::new(&env, &contract_address);
+
+    // 0*0 + 1*1 + 2*2 + 3*3 = 14
+    assert_eq!(client.do_cross_contract_work(&helper_address, &4), 14);
+}
