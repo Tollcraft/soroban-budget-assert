@@ -23,11 +23,15 @@ impl FixtureFile {
     /// record/replay CLI flag lands.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
-        let content = std::fs::read_to_string(path.as_ref())
-            .with_context(|| format!("Failed to read fixture file: {}", path.as_ref().display()))?;
-        let fixture: FixtureFile = serde_json::from_str(&content).with_context(|| {
-            format!("Failed to parse fixture file: {}", path.as_ref().display())
-        })?;
+        let path = path.as_ref();
+        if path.as_os_str().is_empty() {
+            return Ok(Self::new());
+        }
+
+        let content = std::fs::read_to_string(path)
+            .with_context(|| format!("Failed to read fixture file: {}", path.display()))?;
+        let fixture: FixtureFile = serde_json::from_str(&content)
+            .with_context(|| format!("Failed to parse fixture file: {}", path.display()))?;
         if fixture.fixture_version != FIXTURE_VERSION {
             anyhow::bail!(
                 "Fixture version mismatch: expected {} got {}",
@@ -86,6 +90,19 @@ mod tests {
         let fixture = FixtureFile::new();
         assert_eq!(fixture.fixture_version, FIXTURE_VERSION);
         assert!(fixture.entries.is_empty());
+    }
+
+    #[test]
+    fn new_with_representative_entry_keeps_version_and_contents() {
+        let mut fixture = FixtureFile::new();
+        fixture.entries.insert(
+            "invoke:abc".to_string(),
+            json!({ "status": "SUCCESS", "fuel_consumed": 42 }),
+        );
+
+        assert_eq!(fixture.fixture_version, FIXTURE_VERSION);
+        assert_eq!(fixture.entries.len(), 1);
+        assert_eq!(fixture.entries["invoke:abc"]["status"], "SUCCESS");
     }
 
     #[test]
@@ -163,6 +180,14 @@ mod tests {
     fn load_accepts_an_empty_entries_map() {
         let dir = tempfile::tempdir().unwrap();
         let fixture = load_body(&dir, r#"{"fixture_version": 1, "entries": {}}"#).unwrap();
+        assert!(fixture.entries.is_empty());
+    }
+
+    #[test]
+    fn load_empty_path_returns_a_cold_cache() {
+        let fixture = FixtureFile::load(Path::new("")).unwrap();
+
+        assert_eq!(fixture.fixture_version, FIXTURE_VERSION);
         assert!(fixture.entries.is_empty());
     }
 
