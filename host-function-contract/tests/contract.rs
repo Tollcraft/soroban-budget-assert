@@ -29,6 +29,7 @@
 mod common;
 
 use host_function_contract::{HostFunctionBenchmark, HostFunctionBenchmarkClient};
+use soroban_sdk::testutils::Ledger;
 use soroban_sdk::Env;
 
 /// Registers the fixture as native Rust and returns a client for it.
@@ -80,11 +81,38 @@ fn identity_sum(size: u32) -> u32 {
 // ── Native registration: ledger reads ─────────────────────────────────────
 
 #[test]
+fn repeated_sequence_with_three_iterations_returns_ledger_sequence() {
+    let env = Env::default();
+    env.ledger().with_mut(|li| li.sequence_number = 42);
+    let client = native_client(&env);
+
+    // The ledger sequence is 42, so 3 iterations return 42; 0 iterations
+    // never enter the loop and return 0.
+    assert_eq!(env.ledger().sequence(), 42);
+    assert_eq!(client.repeated_sequence(&3), 42);
+    assert_eq!(client.repeated_sequence(&0), 0);
+}
+
+#[test]
+fn repeated_timestamp_with_two_iterations_returns_ledger_timestamp() {
+    let env = Env::default();
+    env.ledger().with_mut(|li| li.timestamp = 12345);
+    let client = native_client(&env);
+
+    // The ledger timestamp is 12345, so 2 iterations return 12345; 0
+    // iterations never enter the loop and return 0.
+    assert_eq!(env.ledger().timestamp(), 12345);
+    assert_eq!(client.repeated_timestamp(&2), 12345);
+    assert_eq!(client.repeated_timestamp(&0), 0);
+}
+
+#[test]
 fn repeated_sequence_returns_the_current_ledger_sequence() {
     let env = Env::default();
     let client = native_client(&env);
 
     let expected = env.ledger().sequence();
+    assert_eq!(client.repeated_sequence(&3), expected);
     assert_eq!(client.repeated_sequence(&1_000), expected);
 }
 
