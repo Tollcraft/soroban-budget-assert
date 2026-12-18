@@ -191,6 +191,64 @@ fn provenance_table_matches_env_in_both_directions() {
     );
 }
 
+/// Every value in `tier-a-limits.env` must be a positive `u64` so macro
+/// parsing never panics on a corrupt, zero, negative, or overflowing limit.
+#[test]
+fn tier_a_limits_env_values_are_positive_u64() {
+    let path = repo_root().join("tier-a-limits.env");
+    let text =
+        fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    let mut checked = 0usize;
+    for (number, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line
+            .split_once('=')
+            .unwrap_or_else(|| panic!("line {} is not KEY=VALUE: {line:?}", number + 1));
+        let key = key.trim();
+        let value_str = value.trim();
+        let value: u64 = value_str.parse().unwrap_or_else(|e| {
+            panic!(
+                "bad value for {key} on line {}: {value_str:?}: {e}",
+                number + 1
+            )
+        });
+        assert!(
+            value > 0,
+            "{key} on line {} must be greater than zero, got {value}",
+            number + 1
+        );
+        checked += 1;
+    }
+    assert!(
+        checked > 0,
+        "no KEY=VALUE entries found in tier-a-limits.env"
+    );
+}
+
+/// Every `TIER_A__*` / `NETWORK__*` key referenced by the amm-pool-contract
+/// budget tests must exist in `tier-a-limits.env`.
+#[test]
+fn amm_pool_contract_budget_test_keys_exist_in_env_file() {
+    let shipped = env_keys();
+    let referenced = keys_named_in(&["amm-pool-contract/tests/budget_test.rs"]);
+    assert!(
+        !referenced.is_empty(),
+        "no TIER_A__*/NETWORK__* keys found in amm-pool-contract/tests/budget_test.rs - the scanner broke"
+    );
+    let missing: Vec<&String> = referenced
+        .iter()
+        .filter(|k| !shipped.contains(*k))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "keys referenced in amm-pool-contract/tests/budget_test.rs but absent from \
+         tier-a-limits.env: {missing:?}"
+    );
+}
+
 fn env_limit(key: &str) -> i64 {
     env_entries()
         .into_iter()
