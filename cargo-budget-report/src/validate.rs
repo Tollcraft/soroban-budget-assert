@@ -858,6 +858,51 @@ mod tests {
             .expect("failed to encode fixture SorobanTransactionData")
     }
 
+    // ── CLI unavailable (empty PATH) tests ─────────────────────────────
+
+    /// Serializes the tests that temporarily replace the process `PATH`.
+    static PATH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// Runs `f` with `PATH` set to an empty string, then restores the
+    /// previous value even if `f` panics.
+    fn with_empty_path<R>(f: impl FnOnce() -> R) -> R {
+        let _guard = PATH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let saved = std::env::var_os("PATH");
+        std::env::set_var("PATH", "");
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+        match saved {
+            Some(path) => std::env::set_var("PATH", path),
+            None => std::env::remove_var("PATH"),
+        }
+        result.unwrap_or_else(|e| std::panic::resume_unwind(e))
+    }
+
+    #[test]
+    fn cli_is_available_returns_false_with_empty_path() {
+        let available = with_empty_path(cli_is_available);
+
+        let expected = false;
+        assert_eq!(
+            available, expected,
+            "cli_is_available() must be false when PATH is empty"
+        );
+    }
+
+    #[test]
+    fn decode_with_cli_with_empty_path_fails_to_spawn() {
+        let result = with_empty_path(|| decode_with_cli("AAAA"));
+
+        let err = match result {
+            Ok(metrics) => panic!("expected Err when PATH is empty, got {metrics:?}"),
+            Err(err) => err,
+        };
+        let text = format!("{err:#}");
+        assert!(
+            text.contains("failed to spawn stellar xdr decode"),
+            "expected spawn failure, got: {text}"
+        );
+    }
+
     // ── parse_xdr_decode_output tests ──────────────────────────────────
 
     #[test]
