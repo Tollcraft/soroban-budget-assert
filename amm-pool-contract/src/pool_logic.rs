@@ -298,4 +298,58 @@ mod tests {
             Err(Error::SlippageExceeded)
         );
     }
+
+    #[test]
+    fn test_get_reserves_after_initialize_storage_is_zero() {
+        let env = Env::default();
+        let contract_id = env.register(crate::ConstantProductPool, ());
+
+        let reserves = env.as_contract(&contract_id, || {
+            initialize_storage(&env);
+            get_reserves(&env)
+        });
+
+        assert_eq!(reserves, (0, 0, 0));
+    }
+
+    #[test]
+    fn test_get_reserves_reflects_updated_reserves_and_shares() {
+        let env = Env::default();
+        let contract_id = env.register(crate::ConstantProductPool, ());
+
+        let reserves = env.as_contract(&contract_id, || {
+            initialize_storage(&env);
+            update_balances_and_reserves(&env, 1_000, 2_000, 500, true);
+            get_reserves(&env)
+        });
+
+        assert_eq!(reserves, (1_000, 2_000, 500));
+    }
+
+    #[test]
+    fn test_get_reserves_pair_after_initialize_storage_is_zero() {
+        let env = Env::default();
+        let contract_id = env.register(crate::ConstantProductPool, ());
+
+        let reserves = env.as_contract(&contract_id, || {
+            initialize_storage(&env);
+            get_reserves_pair(&env)
+        });
+
+        assert_eq!(reserves, (0, 0));
+    }
+
+    #[test]
+    fn test_get_reserves_pair_reflects_updated_reserves() {
+        let env = Env::default();
+        let contract_id = env.register(crate::ConstantProductPool, ());
+
+        let reserves = env.as_contract(&contract_id, || {
+            initialize_storage(&env);
+            update_balances_and_reserves(&env, 1_000, 2_000, 500, true);
+            get_reserves_pair(&env)
+        });
+
+        assert_eq!(reserves, (1_000, 2_000));
+    }
 }
