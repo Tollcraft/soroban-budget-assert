@@ -153,6 +153,37 @@ mod tests {
     }
 
     #[test]
+    fn network_id_trims_and_lowercases_boundary_inputs() {
+        assert_eq!(network_id(" TEST "), "testnet");
+        assert_eq!(network_id("pubnet"), "mainnet");
+        assert_eq!(network_id(" MyNet "), "mynet");
+    }
+
+    #[test]
+    fn deploy_key_maps_test_alias_to_testnet() {
+        assert_eq!(
+            deploy_key("test", "alice", "pkg"),
+            "deploy:testnet:alice:pkg"
+        );
+    }
+
+    #[test]
+    fn invoke_key_maps_test_alias_to_testnet() {
+        assert_eq!(
+            invoke_key("test", "alice", "pkg", "hello"),
+            "invoke:testnet:alice:pkg:hello"
+        );
+    }
+
+    #[test]
+    fn simulate_key_maps_test_alias_to_testnet() {
+        assert_eq!(
+            simulate_key("test", "alice", "pkg", "hello"),
+            "simulate:testnet:alice:pkg:hello"
+        );
+    }
+
+    #[test]
     fn keys_with_empty_parts_keep_their_separators() {
         assert_eq!(deploy_key("", "", ""), "deploy:::");
         assert_eq!(invoke_key("", "", "", ""), "invoke::::");
