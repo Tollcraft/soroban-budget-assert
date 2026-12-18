@@ -306,6 +306,26 @@ mod tests {
     }
 
     #[test]
+    fn new_fixture_get_string_entry_returns_value() {
+        let fixture = FixtureFile {
+            fixture_version: crate::fixture::FIXTURE_VERSION,
+            entries: HashMap::from([("k".to_string(), json!("v"))]),
+        };
+        let replay = ReplayTransport::new(fixture);
+        assert_eq!(replay.get_string_entry("k").unwrap(), "v");
+    }
+
+    #[test]
+    fn new_empty_fixture_get_string_entry_reports_missing_key() {
+        let replay = ReplayTransport::new(FixtureFile::new());
+        let err = replay.get_string_entry("missing").unwrap_err();
+        assert!(
+            err.to_string().contains("Fixture not found for missing"),
+            "{err}"
+        );
+    }
+
+    #[test]
     fn keys_without_network_context_ask_for_a_re_record() {
         let mut replay = ReplayTransport {
             entries: HashMap::from([("deploy:pkg".to_string(), json!("CONTRACT_ID"))]),
