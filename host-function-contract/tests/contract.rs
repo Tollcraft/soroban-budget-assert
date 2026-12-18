@@ -162,6 +162,14 @@ fn repeated_hash_with_zero_iterations_returns_zero() {
 }
 
 #[test]
+fn repeated_hash_with_five_iterations_returns_five() {
+    let env = Env::default();
+    let client = native_client(&env);
+
+    assert_eq!(client.repeated_hash(&5), 5);
+}
+
+#[test]
 fn repeated_bytes_new_returns_the_iteration_count() {
     let env = Env::default();
     let client = native_client(&env);
@@ -177,6 +185,14 @@ fn repeated_bytes_new_with_zero_iterations_returns_zero() {
     let client = native_client(&env);
 
     assert_eq!(client.repeated_bytes_new(&0), 0);
+}
+
+#[test]
+fn repeated_bytes_new_with_four_iterations_returns_four() {
+    let env = Env::default();
+    let client = native_client(&env);
+
+    assert_eq!(client.repeated_bytes_new(&4), 4);
 }
 
 // ── Native registration: Map operations ───────────────────────────────────
@@ -197,6 +213,14 @@ fn map_insert_with_zero_size_returns_zero() {
     let client = native_client(&env);
 
     assert_eq!(client.map_insert(&0), 0);
+}
+
+#[test]
+fn map_insert_with_three_entries_returns_three() {
+    let env = Env::default();
+    let client = native_client(&env);
+
+    assert_eq!(client.map_insert(&3), 3);
 }
 
 #[test]
@@ -260,6 +284,17 @@ fn map_iterate_with_single_zero_valued_entry_returns_zero() {
 
     // The only entry is `0 -> 0`, so the accumulator remains at zero.
     assert_eq!(client.map_iterate(&1), 0);
+}
+
+#[test]
+fn map_iterate_with_three_entries_returns_sum_three() {
+    let env = Env::default();
+    let client = native_client(&env);
+
+    // Identity map 0 -> 0, 1 -> 1, 2 -> 2 sums to 0 + 1 + 2 = 3.
+    assert_eq!(client.map_iterate(&3), 3);
+    // Size 0 gives an empty map and a sum of 0.
+    assert_eq!(client.map_iterate(&0), 0);
 }
 
 // ── WASM registration: ledger reads ───────────────────────────────────────
