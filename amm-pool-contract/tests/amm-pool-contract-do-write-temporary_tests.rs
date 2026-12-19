@@ -17,10 +17,7 @@ fn do_write_temporary_zero_writes_nothing() {
     client.do_write_temporary(&0);
 
     env.as_contract(&id, || {
-        let value: Option<i128> = env
-            .storage()
-            .temporary()
-            .get(&(symbol_short!("wt"), 0u32));
+        let value: Option<i128> = env.storage().temporary().get(&(symbol_short!("wt"), 0u32));
         assert_eq!(value, None);
     });
 }
@@ -34,16 +31,10 @@ fn do_write_temporary_nonzero_writes_each_entry() {
 
     env.as_contract(&id, || {
         for i in 0..3u32 {
-            let value: Option<i128> = env
-                .storage()
-                .temporary()
-                .get(&(symbol_short!("wt"), i));
+            let value: Option<i128> = env.storage().temporary().get(&(symbol_short!("wt"), i));
             assert_eq!(value, Some(i as i128));
         }
-        let beyond: Option<i128> = env
-            .storage()
-            .temporary()
-            .get(&(symbol_short!("wt"), 3u32));
+        let beyond: Option<i128> = env.storage().temporary().get(&(symbol_short!("wt"), 3u32));
         assert_eq!(beyond, None);
     });
 }
