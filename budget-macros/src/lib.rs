@@ -1309,10 +1309,14 @@ fn generate_prelude() -> proc_macro2::TokenStream {
     }
 }
 
-fn generate_budget_assert(spec: BudgetSpec, mut input_fn: ItemFn, fn_label: &str) -> TokenStream {
+fn generate_budget_assert(
+    spec: BudgetSpec,
+    mut input_fn: ItemFn,
+    fn_label: &str,
+) -> proc_macro2::TokenStream {
     for limit in [&spec.cpu, &spec.mem].into_iter().flatten() {
         if let Err(error) = validate_env_vars(limit) {
-            return TokenStream::from(error.to_compile_error());
+            return error.to_compile_error();
         }
     }
 
@@ -1369,12 +1373,12 @@ fn generate_budget_assert(spec: BudgetSpec, mut input_fn: ItemFn, fn_label: &str
     };
 
     if let Some(tokens) = instrument_exit_paths(&mut input_fn, prelude, assertion) {
-        return tokens.into();
+        return tokens;
     }
 
-    TokenStream::from(quote! {
+    quote! {
         #input_fn
-    })
+    }
 }
 
 /// Asserts that the CPU instructions used by `env` are strictly less than a specified limit.
@@ -1478,11 +1482,21 @@ fn generate_budget_assert(spec: BudgetSpec, mut input_fn: ItemFn, fn_label: &str
 /// `tier-a-limits.env`.
 #[proc_macro_attribute]
 pub fn budget_cpu_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let spec = match syn::parse2::<StandaloneSpec>(attr.into()) {
+    budget_cpu_lt_impl(attr.into(), item.into()).into()
+}
+
+/// Expands `#[budget_cpu_lt]` on `proc_macro2` tokens so unit tests can
+/// exercise the empty-attribute and representative expansion paths without a
+/// live proc-macro bridge.
+fn budget_cpu_lt_impl(
+    attr: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
+    let spec = match syn::parse2::<StandaloneSpec>(attr) {
         Ok(s) => s,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
+        Err(e) => return e.to_compile_error(),
     };
-    expand_targets(item, |input_fn, fn_label| {
+    expand_targets_inner(item, |input_fn, fn_label| {
         generate_budget_assert(
             BudgetSpec {
                 cpu: Some(spec.limit.clone()),
@@ -1686,11 +1700,21 @@ pub fn budget_read_bytes_lt(attr: TokenStream, item: TokenStream) -> TokenStream
 /// has a local `env` variable (a `soroban_sdk::Env`).
 #[proc_macro_attribute]
 pub fn budget_events_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let spec = match syn::parse::<StandaloneSpec>(attr) {
+    budget_events_lt_impl(attr.into(), item.into()).into()
+}
+
+/// Expands `#[budget_events_lt]` on `proc_macro2` tokens so unit tests can
+/// exercise the empty-attribute and representative expansion paths without a
+/// live proc-macro bridge.
+fn budget_events_lt_impl(
+    attr: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
+    let spec = match syn::parse2::<StandaloneSpec>(attr) {
         Ok(s) => s,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
+        Err(e) => return e.to_compile_error(),
     };
-    expand_targets(item, |input_fn, fn_label| {
+    expand_targets_inner(item, |input_fn, fn_label| {
         generate_events_assert(spec.clone(), input_fn, fn_label)
     })
 }
@@ -1701,9 +1725,9 @@ fn generate_events_assert(
     spec: StandaloneSpec,
     mut input_fn: ItemFn,
     fn_label: &str,
-) -> TokenStream {
+) -> proc_macro2::TokenStream {
     if let Err(error) = validate_env_vars(&spec.limit) {
-        return TokenStream::from(error.to_compile_error());
+        return error.to_compile_error();
     }
 
     let limit_expr = generate_limit_expr(&spec.limit, "budget_events_lt");
@@ -1733,12 +1757,12 @@ fn generate_events_assert(
     };
 
     if let Some(tokens) = instrument_exit_paths(&mut input_fn, prelude, assertion) {
-        return tokens.into();
+        return tokens;
     }
 
-    TokenStream::from(quote! {
+    quote! {
         #input_fn
-    })
+    }
 }
 
 /// Asserts that the number of ledger entries accessed by `env` stays under `N`.
@@ -1765,11 +1789,21 @@ fn generate_events_assert(
 /// has a local `env` variable (a `soroban_sdk::Env`).
 #[proc_macro_attribute]
 pub fn budget_ledger_entries_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let spec = match syn::parse::<StandaloneSpec>(attr) {
+    budget_ledger_entries_lt_impl(attr.into(), item.into()).into()
+}
+
+/// Expands `#[budget_ledger_entries_lt]` on `proc_macro2` tokens so unit tests can
+/// exercise the empty-attribute and representative expansion paths without a
+/// live proc-macro bridge.
+fn budget_ledger_entries_lt_impl(
+    attr: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
+    let spec = match syn::parse2::<StandaloneSpec>(attr) {
         Ok(s) => s,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
+        Err(e) => return e.to_compile_error(),
     };
-    expand_targets(item, |input_fn, fn_label| {
+    expand_targets_inner(item, |input_fn, fn_label| {
         generate_ledger_entries_assert(spec.clone(), input_fn, fn_label)
     })
 }
@@ -1780,9 +1814,9 @@ fn generate_ledger_entries_assert(
     spec: StandaloneSpec,
     mut input_fn: ItemFn,
     fn_label: &str,
-) -> TokenStream {
+) -> proc_macro2::TokenStream {
     if let Err(error) = validate_env_vars(&spec.limit) {
-        return TokenStream::from(error.to_compile_error());
+        return error.to_compile_error();
     }
 
     let limit_expr = generate_limit_expr(&spec.limit, "budget_ledger_entries_lt");
@@ -1805,12 +1839,12 @@ fn generate_ledger_entries_assert(
     };
 
     if let Some(tokens) = instrument_exit_paths(&mut input_fn, prelude, assertion) {
-        return tokens.into();
+        return tokens;
     }
 
-    TokenStream::from(quote! {
+    quote! {
         #input_fn
-    })
+    }
 }
 
 /// Asserts that the memory bytes used by `env` are strictly less than a specified limit.
@@ -1897,6 +1931,7 @@ pub fn budget_mem_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
             input_fn,
             fn_label,
         )
+        .into()
     })
 }
 
@@ -1919,7 +1954,7 @@ pub fn budget_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
         Err(e) => return TokenStream::from(e.to_compile_error()),
     };
     expand_targets(item, |input_fn, fn_label| {
-        generate_budget_assert(spec.clone(), input_fn, fn_label)
+        generate_budget_assert(spec.clone(), input_fn, fn_label).into()
     })
 }
 
@@ -2281,6 +2316,7 @@ pub fn budget_scaling(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[cfg(test)]
 mod tests {
     use super::{
+        budget_cpu_lt_impl, budget_events_lt_impl, budget_ledger_entries_lt_impl,
         budget_read_bytes_lt_impl, budget_write_bytes_lt_impl, expand_targets_inner,
         resolve_env_file_at_expansion, BudgetLimit, BudgetSpec, StandaloneSpec,
     };
@@ -2311,6 +2347,140 @@ mod tests {
     fn a_directory_is_not_accepted_as_an_env_file() {
         // `is_file()` must gate every candidate, so `src` (a directory) is a miss.
         assert!(resolve_env_file_at_expansion("src").is_none());
+    }
+
+    // ── single-metric macros (#1206, #1209, #1210) ────────────────────────
+    //
+    // Each macro must reject an empty attribute with a compile error and must
+    // expand a representative literal limit into its own metric's assertion.
+
+    #[test]
+    fn budget_cpu_lt_rejects_an_empty_attribute() {
+        let output = budget_cpu_lt_impl(quote! {}, quote! {});
+        let rendered = output.to_string();
+        assert!(
+            rendered.contains("compile_error"),
+            "empty cpu attribute must emit a compile error: {rendered}"
+        );
+        assert!(
+            rendered.contains("expected an integer literal"),
+            "empty cpu attribute must name the accepted limit forms: {rendered}"
+        );
+    }
+
+    #[test]
+    fn budget_cpu_lt_expands_a_representative_limit() {
+        let output = budget_cpu_lt_impl(
+            quote! { 1_000_000 },
+            quote! {
+                fn test_cpu_budget() {
+                    let env = ();
+                }
+            },
+        );
+        let rendered = output.to_string();
+        assert!(
+            !rendered.contains("compile_error"),
+            "a literal cpu limit must expand cleanly: {rendered}"
+        );
+        assert!(
+            rendered.contains("CPU instruction cost"),
+            "expansion must keep the CPU diagnostic label: {rendered}"
+        );
+        assert!(
+            rendered.contains("1000000u64"),
+            "expansion must parse the declared limit into a u64: {rendered}"
+        );
+        assert!(
+            rendered.contains("test_cpu_budget"),
+            "expansion must preserve the annotated function"
+        );
+    }
+
+    #[test]
+    fn budget_events_lt_rejects_an_empty_attribute() {
+        let output = budget_events_lt_impl(quote! {}, quote! {});
+        let rendered = output.to_string();
+        assert!(
+            rendered.contains("compile_error"),
+            "empty events attribute must emit a compile error: {rendered}"
+        );
+        assert!(
+            rendered.contains("expected an integer literal"),
+            "empty events attribute must name the accepted limit forms: {rendered}"
+        );
+    }
+
+    #[test]
+    fn budget_events_lt_expands_a_representative_limit() {
+        let output = budget_events_lt_impl(
+            quote! { 1_000_000 },
+            quote! {
+                fn test_events_budget() {
+                    let env = ();
+                }
+            },
+        );
+        let rendered = output.to_string();
+        assert!(
+            !rendered.contains("compile_error"),
+            "a literal events limit must expand cleanly: {rendered}"
+        );
+        assert!(
+            rendered.contains("Event count"),
+            "expansion must keep the event-count diagnostic label: {rendered}"
+        );
+        assert!(
+            rendered.contains("1000000u64"),
+            "expansion must parse the declared limit into a u64: {rendered}"
+        );
+        assert!(
+            rendered.contains("test_events_budget"),
+            "expansion must preserve the annotated function"
+        );
+    }
+
+    #[test]
+    fn budget_ledger_entries_lt_rejects_an_empty_attribute() {
+        let output = budget_ledger_entries_lt_impl(quote! {}, quote! {});
+        let rendered = output.to_string();
+        assert!(
+            rendered.contains("compile_error"),
+            "empty ledger-entries attribute must emit a compile error: {rendered}"
+        );
+        assert!(
+            rendered.contains("expected an integer literal"),
+            "empty ledger-entries attribute must name the accepted limit forms: {rendered}"
+        );
+    }
+
+    #[test]
+    fn budget_ledger_entries_lt_expands_a_representative_limit() {
+        let output = budget_ledger_entries_lt_impl(
+            quote! { 1_000_000 },
+            quote! {
+                fn test_ledger_entries_budget() {
+                    let env = ();
+                }
+            },
+        );
+        let rendered = output.to_string();
+        assert!(
+            !rendered.contains("compile_error"),
+            "a literal ledger-entries limit must expand cleanly: {rendered}"
+        );
+        assert!(
+            rendered.contains("DiskReadEntries"),
+            "expansion must read the ledger entry trackers: {rendered}"
+        );
+        assert!(
+            rendered.contains("1000000u64"),
+            "expansion must parse the declared limit into a u64: {rendered}"
+        );
+        assert!(
+            rendered.contains("test_ledger_entries_budget"),
+            "expansion must preserve the annotated function"
+        );
     }
 
     // ── bytes proxy macros (#1207, #1208) ─────────────────────────────────
