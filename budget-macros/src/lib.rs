@@ -2119,7 +2119,7 @@ impl Parse for ScalingConfig {
     }
 }
 
-fn generate_scaling_assert(config: ScalingConfig, input_fn: ItemFn) -> TokenStream {
+fn generate_scaling_assert(config: ScalingConfig, input_fn: ItemFn) -> proc_macro2::TokenStream {
     let name = &input_fn.sig.ident;
     let body = &input_fn.block;
     let vis = &input_fn.vis;
@@ -2159,7 +2159,7 @@ fn generate_scaling_assert(config: ScalingConfig, input_fn: ItemFn) -> TokenStre
     );
     let assert_msg_lit = syn::LitStr::new(&assert_msg, Span::call_site());
 
-    TokenStream::from(quote! {
+    quote! {
         #(#attrs)*
         #vis fn #name(#inputs) #output {
             const __SIZES: &[u32] = &[#(#sizes_values),*];
@@ -2218,7 +2218,27 @@ fn generate_scaling_assert(config: ScalingConfig, input_fn: ItemFn) -> TokenStre
                 );
             }
         }
-    })
+    }
+}
+
+/// Expands `#[budget_scaling]` on `proc_macro2` tokens so unit tests can
+/// exercise the empty-attribute and representative expansion paths without a
+/// live proc-macro bridge.
+fn budget_scaling_impl(
+    attr: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
+    let config = match syn::parse2::<ScalingConfig>(attr) {
+        Ok(c) => c,
+        Err(e) => return e.to_compile_error(),
+    };
+
+    let input_fn = match syn::parse2::<ItemFn>(item) {
+        Ok(f) => f,
+        Err(e) => return e.to_compile_error(),
+    };
+
+    generate_scaling_assert(config, input_fn)
 }
 
 /// Asserts that the budget cost grows according to a declared model across
@@ -2300,25 +2320,16 @@ fn generate_scaling_assert(config: ScalingConfig, input_fn: ItemFn) -> TokenStre
 ///   supported.
 #[proc_macro_attribute]
 pub fn budget_scaling(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let config = match syn::parse2::<ScalingConfig>(attr.into()) {
-        Ok(c) => c,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
-    };
-
-    let input_fn = match syn::parse2::<ItemFn>(item.into()) {
-        Ok(f) => f,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
-    };
-
-    generate_scaling_assert(config, input_fn)
+    budget_scaling_impl(attr.into(), item.into()).into()
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
         budget_cpu_lt_impl, budget_events_lt_impl, budget_ledger_entries_lt_impl,
-        budget_read_bytes_lt_impl, budget_write_bytes_lt_impl, expand_targets_inner,
-        resolve_env_file_at_expansion, BudgetLimit, BudgetSpec, StandaloneSpec,
+        budget_read_bytes_lt_impl, budget_scaling_impl, budget_write_bytes_lt_impl,
+        expand_targets_inner, resolve_env_file_at_expansion, BudgetLimit, BudgetSpec,
+        StandaloneSpec,
     };
     use quote::quote;
     use syn::parse_str;
@@ -2570,6 +2581,55 @@ mod tests {
         );
         assert!(
             rendered.contains("test_read_budget"),
+            "expansion must preserve the annotated function"
+        );
+    }
+
+    // ── `#[budget_scaling]` (#1213) ───────────────────────────────────────
+    //
+    // An empty attribute must be rejected with a compile error naming the
+    // first missing field, and a representative `sizes`/`model`/`tolerance`
+    // attribute must expand into the per-size CPU measurement loop.
+
+    #[test]
+    fn budget_scaling_rejects_an_empty_attribute() {
+        let output = budget_scaling_impl(quote! {}, quote! {});
+        let rendered = output.to_string();
+        assert!(
+            rendered.contains("compile_error"),
+            "empty scaling attribute must emit a compile error: {rendered}"
+        );
+        assert!(
+            rendered.contains("missing required field `sizes`"),
+            "empty scaling attribute must name the first missing field: {rendered}"
+        );
+    }
+
+    #[test]
+    fn budget_scaling_expands_a_representative_attribute() {
+        let output = budget_scaling_impl(
+            quote! { sizes = [10, 100, 1000], model = linear, tolerance = 0.3 },
+            quote! {
+                fn test_scaling_budget(size: u32) {
+                    let _ = size;
+                }
+            },
+        );
+        let rendered = output.to_string();
+        assert!(
+            !rendered.contains("compile_error"),
+            "a representative scaling attribute must expand cleanly: {rendered}"
+        );
+        assert!(
+            rendered.contains("10u32 , 100u32 , 1000u32"),
+            "expansion must embed every configured size in order: {rendered}"
+        );
+        assert!(
+            rendered.contains("cpu_instruction_cost"),
+            "expansion must measure CPU instruction cost per size: {rendered}"
+        );
+        assert!(
+            rendered.contains("test_scaling_budget"),
             "expansion must preserve the annotated function"
         );
     }
