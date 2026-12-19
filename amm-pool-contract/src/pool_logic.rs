@@ -340,6 +340,44 @@ mod tests {
     }
 
     #[test]
+    fn initialize_storage_pins_zero_to_reserve_and_share_keys() {
+        let env = Env::default();
+        let contract_id = env.register(crate::ConstantProductPool, ());
+
+        env.as_contract(&contract_id, || {
+            initialize_storage(&env);
+
+            let reserve_a: Option<i128> = env.storage().instance().get(&RESERVE_A);
+            let reserve_b: Option<i128> = env.storage().instance().get(&RESERVE_B);
+            let total_shares: Option<i128> = env.storage().instance().get(&TOTAL_SHARES);
+            assert_eq!(reserve_a, Some(0));
+            assert_eq!(reserve_b, Some(0));
+            assert_eq!(total_shares, Some(0));
+        });
+    }
+
+    #[test]
+    fn initialize_storage_resets_existing_values_to_zero() {
+        let env = Env::default();
+        let contract_id = env.register(crate::ConstantProductPool, ());
+
+        env.as_contract(&contract_id, || {
+            env.storage().instance().set(&RESERVE_A, &1_000i128);
+            env.storage().instance().set(&RESERVE_B, &2_000i128);
+            env.storage().instance().set(&TOTAL_SHARES, &500i128);
+
+            initialize_storage(&env);
+
+            let reserve_a: Option<i128> = env.storage().instance().get(&RESERVE_A);
+            let reserve_b: Option<i128> = env.storage().instance().get(&RESERVE_B);
+            let total_shares: Option<i128> = env.storage().instance().get(&TOTAL_SHARES);
+            assert_eq!(reserve_a, Some(0));
+            assert_eq!(reserve_b, Some(0));
+            assert_eq!(total_shares, Some(0));
+        });
+    }
+
+    #[test]
     fn test_get_reserves_pair_reflects_updated_reserves() {
         let env = Env::default();
         let contract_id = env.register(crate::ConstantProductPool, ());
