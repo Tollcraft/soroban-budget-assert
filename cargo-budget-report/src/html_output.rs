@@ -286,6 +286,19 @@ mod tests {
     }
 
     #[test]
+    fn render_html_empty_slice_boundary_behaviour_is_pinned() {
+        let html = render_html(&[], false);
+        assert!(!html.is_empty());
+        assert!(html.contains("<p class=\"empty\">"));
+        assert!(html.contains("No measurements were recorded"));
+        assert!(!html.contains("<table>"));
+
+        let html_with_reports = render_html(&sample_report(), true);
+        assert!(html_with_reports.contains("<table>"));
+        assert!(html_with_reports.contains("amm-pool-contract"));
+    }
+
+    #[test]
     fn format_thousands_edge_cases() {
         assert_eq!(format_thousands(0), "0");
         assert_eq!(format_thousands(1), "1");

@@ -385,6 +385,20 @@ mod tests {
     }
 
     #[test]
+    fn save_empty_path_boundary_behaviour_is_pinned() {
+        let err = sample_fixture().save(Path::new("")).unwrap_err();
+        assert!(
+            err.to_string().contains("Failed to write fixture file"),
+            "got: {err:#}"
+        );
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fixture.json");
+        sample_fixture().save(&path).unwrap();
+        assert!(path.exists());
+    }
+
+    #[test]
     fn save_reports_a_path_that_cannot_be_written() {
         let dir = tempfile::tempdir().unwrap();
         // The parent directory does not exist, so the write must fail with the
