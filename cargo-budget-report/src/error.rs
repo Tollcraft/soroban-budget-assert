@@ -278,6 +278,15 @@ mod tests {
     }
 
     #[test]
+    fn exit_code_toml_boundary_behaviour_is_pinned() {
+        let toml_err = toml::from_str::<toml::Value>("not = valid toml !!")
+            .expect_err("malformed TOML should fail to parse");
+        assert_eq!(Error::Toml(toml_err).exit_code(), EXIT_CONFIG_ERROR);
+
+        assert_eq!(Error::Rpc("rpc".into()).exit_code(), EXIT_NETWORK_FAILURE);
+    }
+
+    #[test]
     fn exit_codes_avoid_shell_reserved_and_clap_values() {
         // Shells reserve 126, 127, and 128 + N (fatal signals). Keep our codes
         // below that range so they carry their intended meaning.

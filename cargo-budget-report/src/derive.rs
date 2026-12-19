@@ -1142,6 +1142,25 @@ mod tests {
         );
     }
 
+    #[test]
+    fn load_tier_b_report_empty_path_boundary_behaviour_is_pinned() {
+        let err = load_tier_b_report(Path::new("")).unwrap_err();
+        assert!(matches!(err, Error::Message(_)));
+        assert!(err.to_string().contains("failed to read"), "got: {err}");
+
+        let tmp = tempfile::NamedTempFile::new().unwrap();
+        let report = serde_json::json!([{
+            "package": "p",
+            "function": "f",
+            "metric": "CPU Instructions",
+            "value": 42
+        }]);
+        std::fs::write(tmp.path(), report.to_string()).unwrap();
+        let loaded = load_tier_b_report(tmp.path()).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].value, 42);
+    }
+
     // -- build_profile rendering in env file and provenance markdown ------
     fn derivation() -> Derivation {
         Derivation::default()
