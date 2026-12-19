@@ -1949,12 +1949,22 @@ pub fn budget_mem_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// regenerate Tier A limits from a fresh Tier B report.
 #[proc_macro_attribute]
 pub fn budget_lt(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let spec = match syn::parse2::<BudgetSpec>(attr.into()) {
+    budget_lt_impl(attr.into(), item.into()).into()
+}
+
+/// Expands `#[budget_lt]` on `proc_macro2` tokens so unit tests can exercise
+/// the empty-attribute and representative expansion paths without a live
+/// proc-macro bridge.
+fn budget_lt_impl(
+    attr: proc_macro2::TokenStream,
+    item: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
+    let spec = match syn::parse2::<BudgetSpec>(attr) {
         Ok(s) => s,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
+        Err(e) => return e.to_compile_error(),
     };
-    expand_targets(item, |input_fn, fn_label| {
-        generate_budget_assert(spec.clone(), input_fn, fn_label).into()
+    expand_targets_inner(item, |input_fn, fn_label| {
+        generate_budget_assert(spec.clone(), input_fn, fn_label)
     })
 }
 
@@ -2326,7 +2336,7 @@ pub fn budget_scaling(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[cfg(test)]
 mod tests {
     use super::{
-        budget_cpu_lt_impl, budget_events_lt_impl, budget_ledger_entries_lt_impl,
+        budget_cpu_lt_impl, budget_events_lt_impl, budget_ledger_entries_lt_impl, budget_lt_impl,
         budget_read_bytes_lt_impl, budget_scaling_impl, budget_write_bytes_lt_impl,
         expand_targets_inner, resolve_env_file_at_expansion, BudgetLimit, BudgetSpec,
         StandaloneSpec,
@@ -2581,6 +2591,55 @@ mod tests {
         );
         assert!(
             rendered.contains("test_read_budget"),
+            "expansion must preserve the annotated function"
+        );
+    }
+
+    // ── `#[budget_lt]` (#1212) ────────────────────────────────────────────
+    //
+    // An empty attribute must be rejected with a compile error asking for a
+    // metric, and a representative `cpu`/`mem` attribute must expand into
+    // both CPU and memory assertions on the annotated function.
+
+    #[test]
+    fn budget_lt_rejects_an_empty_attribute() {
+        let output = budget_lt_impl(quote! {}, quote! {});
+        let rendered = output.to_string();
+        assert!(
+            rendered.contains("compile_error"),
+            "empty budget_lt attribute must emit a compile error: {rendered}"
+        );
+        assert!(
+            rendered.contains("must provide at least one of `cpu` or `mem` limits"),
+            "empty budget_lt attribute must ask for a metric: {rendered}"
+        );
+    }
+
+    #[test]
+    fn budget_lt_expands_a_representative_attribute() {
+        let output = budget_lt_impl(
+            quote! { cpu = 1_000_000, mem = 500_000 },
+            quote! {
+                fn test_combined_budget() {
+                    let env = ();
+                }
+            },
+        );
+        let rendered = output.to_string();
+        assert!(
+            !rendered.contains("compile_error"),
+            "a literal cpu/mem budget_lt attribute must expand cleanly: {rendered}"
+        );
+        assert!(
+            rendered.contains("cpu_instruction_cost"),
+            "expansion must assert the CPU instruction cost: {rendered}"
+        );
+        assert!(
+            rendered.contains("memory_bytes_cost"),
+            "expansion must assert the memory bytes cost: {rendered}"
+        );
+        assert!(
+            rendered.contains("test_combined_budget"),
             "expansion must preserve the annotated function"
         );
     }
