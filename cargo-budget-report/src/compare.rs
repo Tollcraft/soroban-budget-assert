@@ -1809,4 +1809,115 @@ mod tests {
             "hiding unchanged rows shrinks the table"
         );
     }
+
+    // -- boundary behaviour pins (#1231, #1232, #1233, #1234) ----------------
+
+    fn report_with_regressions() -> CheckReport {
+        let tolerance = Tolerance::new(0.10);
+        CheckReport {
+            compared: vec![
+                FunctionComparison {
+                    package: "amm-pool-contract".to_string(),
+                    function: "swap".to_string(),
+                    metrics: vec![
+                        MetricComparison {
+                            metric: MetricKind::CpuInstructions,
+                            baseline: 1_000,
+                            current: 1_500,
+                            tolerance,
+                            verdict: Verdict::Regression,
+                        },
+                        MetricComparison {
+                            metric: MetricKind::ReadBytes,
+                            baseline: 100,
+                            current: 100,
+                            tolerance,
+                            verdict: Verdict::Pass,
+                        },
+                    ],
+                },
+                FunctionComparison {
+                    package: "amm-pool-contract".to_string(),
+                    function: "deposit".to_string(),
+                    metrics: vec![MetricComparison {
+                        metric: MetricKind::CpuInstructions,
+                        baseline: 50,
+                        current: 75,
+                        tolerance,
+                        verdict: Verdict::Regression,
+                    }],
+                },
+            ],
+            stale: Vec::new(),
+            new: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn has_regressions_empty_report_boundary_returns_false() {
+        assert!(!CheckReport::default().has_regressions());
+    }
+
+    #[test]
+    fn has_regressions_report_with_regressed_metric_returns_true() {
+        assert!(report_with_regressions().has_regressions());
+    }
+
+    #[test]
+    fn regression_count_empty_report_boundary_returns_zero() {
+        assert_eq!(CheckReport::default().regression_count(), 0);
+    }
+
+    #[test]
+    fn regression_count_counts_every_regressed_metric() {
+        assert_eq!(report_with_regressions().regression_count(), 2);
+    }
+
+    #[test]
+    fn render_report_text_empty_report_boundary_is_pinned() {
+        let rendered = render_report_text(&CheckReport::default(), RenderOptions::default());
+        assert!(!rendered.is_empty());
+        assert_eq!(
+            rendered,
+            "\n=== BASELINE CHECK REPORT ===\n\nNo overlap between baseline and current measurements.\n"
+        );
+    }
+
+    #[test]
+    fn render_report_text_with_regressions_includes_table_and_summary() {
+        let rendered = render_report_text(&report_with_regressions(), RenderOptions::default());
+        assert!(!rendered.contains("No overlap between baseline and current measurements."));
+        assert!(rendered.contains("=== BASELINE CHECK REPORT ==="));
+        assert!(rendered.contains("Comparisons:"));
+        assert!(rendered.contains("amm-pool-contract::swap"));
+        assert!(rendered.contains("amm-pool-contract::deposit"));
+        assert!(rendered.contains("BREACH (max 1,100)"));
+        assert!(rendered.contains("  regressions: 2\n"));
+    }
+
+    #[test]
+    fn render_report_markdown_empty_report_boundary_is_pinned() {
+        let rendered = render_report_markdown(&CheckReport::default(), RenderOptions::default());
+        assert!(!rendered.is_empty());
+        assert_eq!(
+            rendered,
+            "### Baseline comparison\n\n_No overlap between baseline and current measurements._\n"
+        );
+    }
+
+    #[test]
+    fn render_report_markdown_with_regressions_includes_table_and_counts() {
+        let rendered = render_report_markdown(&report_with_regressions(), RenderOptions::default());
+        assert!(!rendered.contains("No overlap between baseline and current measurements."));
+        assert!(rendered.contains("### Baseline comparison"));
+        assert!(
+            rendered.contains("**2 regressed · 0 improved · 0 within tolerance · 1 unchanged**")
+        );
+        assert!(rendered.contains(
+            "| Function | Metric | Baseline | Current | Change | Change % | Dir | Status |"
+        ));
+        assert!(rendered.contains("| `amm-pool-contract::swap` | cpu_instructions |"));
+        assert!(rendered.contains("| `amm-pool-contract::deposit` | cpu_instructions |"));
+        assert!(rendered.contains("<summary>1 unchanged metric(s)</summary>"));
+    }
 }
