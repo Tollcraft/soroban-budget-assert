@@ -355,6 +355,41 @@ mod tests {
     }
 
     #[test]
+    fn save_empty_path_boundary_behaviour_is_pinned() {
+        // `load` always joins `CACHE_FILE`, so an empty path is only reachable
+        // by building the cache directly. It must be dirty: a clean cache
+        // returns `Ok` before the path is ever used.
+        let mut cache = DeployCache {
+            path: PathBuf::new(),
+            file: CacheFile::default(),
+            dirty: true,
+        };
+
+        let err = cache.save().unwrap_err();
+        assert!(
+            err.to_string().contains("failed to write deploy cache"),
+            "got: {err:#}"
+        );
+        assert!(cache.dirty, "a failed save must leave the cache dirty");
+    }
+
+    #[test]
+    fn save_writes_a_modified_cache_and_clears_dirty() {
+        let dir = tempdir().unwrap();
+        let mut cache = DeployCache::load(dir.path());
+        cache.put("pkg", "hash-1", "testnet", "alice", ID_A);
+        assert!(cache.dirty);
+
+        cache.save().unwrap();
+        assert!(!cache.dirty, "a successful save leaves nothing to flush");
+
+        let text = std::fs::read_to_string(dir.path().join(CACHE_FILE)).unwrap();
+        assert!(text.contains("version = 1"), "got: {text}");
+        let reloaded = DeployCache::load(dir.path());
+        assert_eq!(reloaded.get("hash-1", "testnet", "alice"), Some(ID_A));
+    }
+
+    #[test]
     fn wasm_hash_computes_correct_sha256() {
         let dir = tempdir().unwrap();
         let wasm_path = dir.path().join("test.wasm");
