@@ -1920,4 +1920,17 @@ mod tests {
         assert!(rendered.contains("| `amm-pool-contract::deposit` | cpu_instructions |"));
         assert!(rendered.contains("<summary>1 unchanged metric(s)</summary>"));
     }
+
+    // -- MetricKind::label boundary behaviour pin (#1223) -------------------
+
+    #[test]
+    fn label_cpu_instructions_boundary_returns_cpu_instructions() {
+        assert_eq!(MetricKind::CpuInstructions.label(), "cpu_instructions");
+    }
+
+    #[test]
+    fn label_non_boundary_variants_return_expected_names() {
+        assert_eq!(MetricKind::ReadBytes.label(), "read_bytes");
+        assert_eq!(MetricKind::WriteBytes.label(), "write_bytes");
+    }
 }
