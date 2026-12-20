@@ -77,6 +77,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn check_cpu_instructions_zero_zero_is_ok() {
+        assert_eq!(check_cpu_instructions(0, 0), Ok(()));
+    }
+
+    #[test]
+    fn check_cpu_instructions_non_boundary_passes() {
+        assert_eq!(check_cpu_instructions(250_000, 1_000_000), Ok(()));
+    }
+
+    #[test]
     fn cpu_under_limit_passes() {
         assert!(check_cpu_instructions(100_000, 1_000_000).is_ok());
     }
