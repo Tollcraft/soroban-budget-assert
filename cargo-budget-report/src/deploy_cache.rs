@@ -258,11 +258,111 @@ mod tests {
     const ID_A: &str = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     const ID_B: &str = "CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
 
+    /// The text of a cache file holding one entry: `hash-1` on `testnet`,
+    /// deployed by `alice` as `ID_A`.
+    fn one_entry_cache_toml(version: u32) -> String {
+        format!(
+            r#"version = {version}
+
+[[entry]]
+package = "pkg"
+wasm_sha256 = "hash-1"
+network = "testnet"
+source = "alice"
+contract_id = "{ID_A}"
+"#
+        )
+    }
+
     #[test]
     fn cold_cache_is_a_miss() {
         let dir = tempdir().unwrap();
         let cache = DeployCache::load(dir.path());
         assert_eq!(cache.get("deadbeef", "testnet", "alice"), None);
+    }
+
+    #[test]
+    fn load_empty_path_boundary_behaviour_is_pinned() {
+        // An empty `dir` resolves to the working directory, so a real cache
+        // file there would be loaded. Rule that out before testing the miss.
+        assert!(
+            !Path::new(CACHE_FILE).exists(),
+            "leftover cache file, delete it and rerun: {}",
+            std::env::current_dir()
+                .unwrap_or_default()
+                .join(CACHE_FILE)
+                .display()
+        );
+
+        let cache = DeployCache::load(Path::new(""));
+        assert!(cache.file.entries.is_empty(), "got: {:?}", cache.file);
+        assert!(!cache.dirty, "a cold cache has nothing to flush");
+        assert_eq!(cache.path, Path::new(CACHE_FILE));
+    }
+
+    #[test]
+    fn load_reads_entries_from_an_existing_cache_file() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join(CACHE_FILE);
+        // Every field differs from the helper's `pkg`/`hash-1`/`testnet`/`alice` entry.
+        let second_entry = format!(
+            r#"
+[[entry]]
+package = "other-pkg"
+wasm_sha256 = "hash-2"
+network = "mainnet"
+source = "bob"
+contract_id = "{ID_B}"
+"#
+        );
+        std::fs::write(&path, one_entry_cache_toml(1) + &second_entry).unwrap();
+
+        let cache = DeployCache::load(dir.path());
+        assert_eq!(
+            cache.file.entries,
+            [
+                CacheEntry {
+                    package: "pkg".to_string(),
+                    wasm_sha256: "hash-1".to_string(),
+                    network: "testnet".to_string(),
+                    source: "alice".to_string(),
+                    contract_id: ID_A.to_string(),
+                },
+                CacheEntry {
+                    package: "other-pkg".to_string(),
+                    wasm_sha256: "hash-2".to_string(),
+                    network: "mainnet".to_string(),
+                    source: "bob".to_string(),
+                    contract_id: ID_B.to_string(),
+                },
+            ]
+        );
+        assert!(!cache.dirty, "loading must not mark the cache modified");
+        assert_eq!(cache.path, path);
+    }
+
+    #[test]
+    fn load_discards_malformed_file_without_marking_dirty() {
+        let dir = tempdir().unwrap();
+        // A save cut off mid-write: the last string is never closed.
+        let full = one_entry_cache_toml(1);
+        let content = full.strip_suffix("\"\n").unwrap();
+        std::fs::write(dir.path().join(CACHE_FILE), content).unwrap();
+
+        let cache = DeployCache::load(dir.path());
+        assert!(cache.file.entries.is_empty(), "got: {:?}", cache.file);
+        assert!(!cache.dirty, "a discarded cache has nothing to flush");
+    }
+
+    #[test]
+    fn load_discards_wrong_version_file_without_marking_dirty() {
+        let dir = tempdir().unwrap();
+        // A valid entry under an unknown version: only the version can drop it.
+        std::fs::write(dir.path().join(CACHE_FILE), one_entry_cache_toml(999)).unwrap();
+
+        let cache = DeployCache::load(dir.path());
+        assert!(cache.file.entries.is_empty(), "got: {:?}", cache.file);
+        assert!(!cache.dirty, "a discarded cache has nothing to flush");
     }
 
     #[test]
