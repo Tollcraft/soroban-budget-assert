@@ -1333,6 +1333,32 @@ mod tests {
     }
 
     #[test]
+    fn baseline_load_rejects_empty_path_and_loads_valid_file() {
+        let err = Baseline::load(Path::new(""))
+            .expect_err("an empty path must not silently produce an empty baseline")
+            .to_string();
+        assert!(err.contains("failed to read baseline"), "got: {err}");
+
+        let expected = Baseline {
+            entries: BTreeMap::from([(
+                function_key("pkg", "run"),
+                BaselineEntry::from_measurement(m(10, 20, 30)),
+            )]),
+        };
+        let dir = tempfile::tempdir().expect("temporary directory should be created");
+        let path = dir.path().join("baseline.toml");
+        std::fs::write(
+            &path,
+            expected.to_toml().expect("baseline should serialize"),
+        )
+        .expect("baseline fixture should be written");
+        assert_eq!(
+            Baseline::load(&path).expect("a valid baseline should load"),
+            expected
+        );
+    }
+
+    #[test]
     fn check_passes_at_exact_tolerance_boundary() {
         let baseline = committed_baseline();
         let current = current_map();
