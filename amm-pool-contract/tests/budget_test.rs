@@ -46,8 +46,7 @@ impl Drop for BudgetJsonGuard {
 const TIER_A_LIMITS_FILE: &str = "../tier-a-limits.env";
 
 fn setup_wasm(env: &Env) -> (ConstantProductPoolClient<'_>, Address) {
-    let wasm_path = "../target/wasm32v1-none/release/amm_pool_contract.wasm";
-    let wasm = std::fs::read(wasm_path).expect("WASM file not found, did you run cargo build?");
+    let wasm = common::load_contract_wasm("wasm32v1-none");
     // Register the precompiled WASM so measurements exercise the contract in
     // the host's Wasm VM rather than as linked-in Rust (raw Rust estimates
     // undercount costs — see MEASUREMENTS.md). `Env::register` accepts raw
@@ -743,11 +742,7 @@ fn test_storage_read_wasm_local() {
 /// functions and exports `current_report.json` to the workspace root.
 #[test]
 fn test_export_tier_a_budget_report() {
-    let wasm_path = "../target/wasm32v1-none/release/amm_pool_contract.wasm";
-    let wasm_bytes = match std::fs::read(wasm_path) {
-        Ok(b) => b,
-        Err(_) => return, // Skip if WASM has not been pre-compiled
-    };
+    let wasm_bytes = common::load_contract_wasm("wasm32v1-none");
     let wasm_size = wasm_bytes.len() as u32;
 
     // 1) do_expensive_work
