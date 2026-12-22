@@ -1541,6 +1541,38 @@ mod tests {
     }
 
     #[test]
+    fn baseline_to_toml_serializes_empty_and_populated_baselines() {
+        let empty = Baseline::default();
+        let empty_toml = empty.to_toml().expect("empty baseline should serialize");
+        assert!(
+            empty_toml.contains("# (no entries)"),
+            "empty baseline should be represented explicitly"
+        );
+        assert_eq!(
+            Baseline::parse(&empty_toml).expect("empty baseline TOML should parse"),
+            empty
+        );
+
+        let populated = Baseline {
+            entries: BTreeMap::from([(
+                function_key("pkg", "run"),
+                BaselineEntry::from_measurement(m(10, 20, 30)),
+            )]),
+        };
+        let populated_toml = populated
+            .to_toml()
+            .expect("populated baseline should serialize");
+        assert!(
+            populated_toml.contains("[\"pkg::run\"]"),
+            "populated baseline entry should be serialized"
+        );
+        assert_eq!(
+            Baseline::parse(&populated_toml).expect("populated baseline TOML should parse"),
+            populated
+        );
+    }
+
+    #[test]
     fn baseline_toml_emits_sorted_sections() {
         let entries = BTreeMap::from([
             (
