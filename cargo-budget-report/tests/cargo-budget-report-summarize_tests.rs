@@ -13,3 +13,11 @@ use deploy_diagnostics::summarize;
 fn summarize_empty_string_is_empty() {
     assert_eq!(summarize(""), "");
 }
+
+#[test]
+fn summarize_representative_input_collapses_whitespace() {
+    assert_eq!(
+        summarize("line one\n   line two\n\tline three"),
+        "line one line two line three"
+    );
+}
