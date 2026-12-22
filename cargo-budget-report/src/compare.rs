@@ -279,6 +279,9 @@ impl Baseline {
     /// Atomically write the baseline to disk. Writes to `<path>.tmp` first and
     /// renames, so a partial write never replaces a valid baseline.
     pub fn save(&self, path: &Path) -> Result<()> {
+        if path.as_os_str().is_empty() {
+            anyhow::bail!("baseline path must not be empty");
+        }
         let contents = self.to_toml()?;
         let tmp = sibling_tmp_path(path);
         std::fs::write(&tmp, contents).with_context(|| {
@@ -1620,6 +1623,31 @@ mod tests {
             tmp.display()
         );
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn baseline_save_rejects_empty_path_and_saves_to_valid_path() {
+        let baseline = Baseline {
+            entries: BTreeMap::from([(
+                function_key("p", "f"),
+                BaselineEntry::from_measurement(m(100, 200, 300)),
+            )]),
+        };
+        let err = baseline
+            .save(Path::new(""))
+            .expect_err("an empty path must be rejected");
+        assert!(
+            err.to_string().contains("baseline path must not be empty"),
+            "unexpected error: {err}"
+        );
+
+        let dir = tempfile::tempdir().expect("temporary directory should be created");
+        let path = dir.path().join("baseline.toml");
+        baseline.save(&path).expect("a valid path should be saved");
+        assert_eq!(
+            Baseline::load(&path).expect("saved baseline should load"),
+            baseline
+        );
     }
 
     // -- helpers -------------------------------------------------------------
