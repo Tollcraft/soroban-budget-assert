@@ -15,3 +15,13 @@ fn account_unfunded_takes_precedence_over_all_retryable_signals() {
         "account not found: friendbot rate limit 429, connection refused, 503 service unavailable";
     assert_eq!(classify(text), DeployFailureClass::AccountUnfunded);
 }
+
+#[test]
+fn classify_empty_string_returns_unknown() {
+    assert_eq!(classify(""), DeployFailureClass::Unknown);
+}
+
+#[test]
+fn classify_representative_non_boundary_input() {
+    assert_eq!(classify("rate limit"), DeployFailureClass::RateLimited);
+}
