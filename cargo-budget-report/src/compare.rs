@@ -192,6 +192,9 @@ impl Baseline {
     /// Parse TOML content into a `Baseline`. Splitting it from `load` keeps
     /// the parser testable without filesystem setup.
     pub fn parse(content: &str) -> Result<Self> {
+        if content.trim().is_empty() {
+            anyhow::bail!("baseline TOML must not be empty");
+        }
         let value: toml::Value =
             toml::from_str(content).context("baseline TOML could not be parsed")?;
         let root_table = value
@@ -1609,6 +1612,24 @@ mod tests {
             err.contains("write_bytes"),
             "expected missing-field error, got: {err}"
         );
+    }
+
+    #[test]
+    fn baseline_parse_rejects_empty_content_and_accepts_valid_content() {
+        for content in ["", " \n\t "] {
+            let err = Baseline::parse(content).expect_err("empty content must be rejected");
+            assert!(
+                err.to_string().contains("baseline TOML must not be empty"),
+                "unexpected error: {err}"
+            );
+        }
+
+        let content = "[\"pkg::run\"]\ncpu_instructions = 10\nread_bytes = 20\nwrite_bytes = 30\n";
+        let parsed = Baseline::parse(content).expect("a representative baseline should parse");
+        let entry = parsed.entries.get("pkg::run").expect("entry should exist");
+        assert_eq!(entry.cpu_instructions, 10);
+        assert_eq!(entry.read_bytes, 20);
+        assert_eq!(entry.write_bytes, 30);
     }
 
     #[test]
