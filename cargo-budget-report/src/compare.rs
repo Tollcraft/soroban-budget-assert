@@ -192,6 +192,9 @@ impl Baseline {
     /// Parse TOML content into a `Baseline`. Splitting it from `load` keeps
     /// the parser testable without filesystem setup.
     pub fn parse(content: &str) -> Result<Self> {
+        if content.trim().is_empty() {
+            anyhow::bail!("baseline TOML must not be empty");
+        }
         let value: toml::Value =
             toml::from_str(content).context("baseline TOML could not be parsed")?;
         let root_table = value
@@ -279,6 +282,9 @@ impl Baseline {
     /// Atomically write the baseline to disk. Writes to `<path>.tmp` first and
     /// renames, so a partial write never replaces a valid baseline.
     pub fn save(&self, path: &Path) -> Result<()> {
+        if path.as_os_str().is_empty() {
+            anyhow::bail!("baseline path must not be empty");
+        }
         let contents = self.to_toml()?;
         let tmp = sibling_tmp_path(path);
         std::fs::write(&tmp, contents).with_context(|| {
@@ -1327,6 +1333,32 @@ mod tests {
     }
 
     #[test]
+    fn baseline_load_rejects_empty_path_and_loads_valid_file() {
+        let err = Baseline::load(Path::new(""))
+            .expect_err("an empty path must not silently produce an empty baseline")
+            .to_string();
+        assert!(err.contains("failed to read baseline"), "got: {err}");
+
+        let expected = Baseline {
+            entries: BTreeMap::from([(
+                function_key("pkg", "run"),
+                BaselineEntry::from_measurement(m(10, 20, 30)),
+            )]),
+        };
+        let dir = tempfile::tempdir().expect("temporary directory should be created");
+        let path = dir.path().join("baseline.toml");
+        std::fs::write(
+            &path,
+            expected.to_toml().expect("baseline should serialize"),
+        )
+        .expect("baseline fixture should be written");
+        assert_eq!(
+            Baseline::load(&path).expect("a valid baseline should load"),
+            expected
+        );
+    }
+
+    #[test]
     fn check_passes_at_exact_tolerance_boundary() {
         let baseline = committed_baseline();
         let current = current_map();
@@ -1538,6 +1570,38 @@ mod tests {
     }
 
     #[test]
+    fn baseline_to_toml_serializes_empty_and_populated_baselines() {
+        let empty = Baseline::default();
+        let empty_toml = empty.to_toml().expect("empty baseline should serialize");
+        assert!(
+            empty_toml.contains("# (no entries)"),
+            "empty baseline should be represented explicitly"
+        );
+        assert_eq!(
+            Baseline::parse(&empty_toml).expect("empty baseline TOML should parse"),
+            empty
+        );
+
+        let populated = Baseline {
+            entries: BTreeMap::from([(
+                function_key("pkg", "run"),
+                BaselineEntry::from_measurement(m(10, 20, 30)),
+            )]),
+        };
+        let populated_toml = populated
+            .to_toml()
+            .expect("populated baseline should serialize");
+        assert!(
+            populated_toml.contains("[\"pkg::run\"]"),
+            "populated baseline entry should be serialized"
+        );
+        assert_eq!(
+            Baseline::parse(&populated_toml).expect("populated baseline TOML should parse"),
+            populated
+        );
+    }
+
+    #[test]
     fn baseline_toml_emits_sorted_sections() {
         let entries = BTreeMap::from([
             (
@@ -1574,6 +1638,24 @@ mod tests {
             err.contains("write_bytes"),
             "expected missing-field error, got: {err}"
         );
+    }
+
+    #[test]
+    fn baseline_parse_rejects_empty_content_and_accepts_valid_content() {
+        for content in ["", " \n\t "] {
+            let err = Baseline::parse(content).expect_err("empty content must be rejected");
+            assert!(
+                err.to_string().contains("baseline TOML must not be empty"),
+                "unexpected error: {err}"
+            );
+        }
+
+        let content = "[\"pkg::run\"]\ncpu_instructions = 10\nread_bytes = 20\nwrite_bytes = 30\n";
+        let parsed = Baseline::parse(content).expect("a representative baseline should parse");
+        let entry = parsed.entries.get("pkg::run").expect("entry should exist");
+        assert_eq!(entry.cpu_instructions, 10);
+        assert_eq!(entry.read_bytes, 20);
+        assert_eq!(entry.write_bytes, 30);
     }
 
     #[test]
@@ -1620,6 +1702,31 @@ mod tests {
             tmp.display()
         );
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn baseline_save_rejects_empty_path_and_saves_to_valid_path() {
+        let baseline = Baseline {
+            entries: BTreeMap::from([(
+                function_key("p", "f"),
+                BaselineEntry::from_measurement(m(100, 200, 300)),
+            )]),
+        };
+        let err = baseline
+            .save(Path::new(""))
+            .expect_err("an empty path must be rejected");
+        assert!(
+            err.to_string().contains("baseline path must not be empty"),
+            "unexpected error: {err}"
+        );
+
+        let dir = tempfile::tempdir().expect("temporary directory should be created");
+        let path = dir.path().join("baseline.toml");
+        baseline.save(&path).expect("a valid path should be saved");
+        assert_eq!(
+            Baseline::load(&path).expect("saved baseline should load"),
+            baseline
+        );
     }
 
     // -- helpers -------------------------------------------------------------
