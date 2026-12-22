@@ -751,6 +751,16 @@ mod tests {
     }
 
     #[test]
+    fn for_metric_accepts_memory_label_aliases() {
+        // `for_metric` intentionally accepts the alternate memory labels
+        // used by JSON and env output, in addition to the canonical one.
+        let margin = Margin::new(1.1, 1.2, 1.3, 1.4).unwrap();
+
+        assert_eq!(margin.for_metric("Memory bytes"), Some(1.2));
+        assert_eq!(margin.for_metric("memory_bytes"), Some(1.2));
+    }
+
+    #[test]
     fn ceil_apply_boundary_and_saturation_tests() {
         // Identity boundaries: zero stays zero and a 1.0 margin is a no-op.
         assert_eq!(ceil_apply(0, 1.0), 0);
