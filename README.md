@@ -72,12 +72,12 @@ The workspace pins `soroban-sdk` and `stellar-xdr` in its manifests. The manifes
 
 | Crate                                                                    | Manifest dependency                                                                                                 |
 | :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
-| `amm-pool-contract` ([manifest](amm-pool-contract/Cargo.toml))           | `soroban-sdk` = `"29.0.1"` (also as a dev-dependency with the `testutils` feature) |
-| `host-function-contract` ([manifest](host-function-contract/Cargo.toml)) | `soroban-sdk` = `"29.0.1"` |
-| `cargo-budget-report` ([manifest](cargo-budget-report/Cargo.toml))       | `stellar-xdr` = `"28.0.0"` (used for decoding transaction simulation responses) |
+| `amm-pool-contract` ([manifest](amm-pool-contract/Cargo.toml))           | `soroban-sdk` = `"30.1.0"` (also as a dev-dependency with the `testutils` feature) |
+| `host-function-contract` ([manifest](host-function-contract/Cargo.toml)) | `soroban-sdk` = `"30.1.0"` |
+| `cargo-budget-report` ([manifest](cargo-budget-report/Cargo.toml))       | `stellar-xdr` = `"30.0.0"` (used for decoding transaction simulation responses) |
 
-- **Pinned protocol**: **Protocol 28** — the protocol the manifests above require (`soroban-sdk` `29.0.1`, `stellar-xdr` `28.0.0`), and the only protocol this workspace is built and tested against in CI.
-- **Observed live protocol**: mainnet 29, testnet 30 — observed 2026-11-21. This records what the two public networks run today; it is not a capability claim, this workspace stays pinned to 28, and the **Untested** rows below stay untested.
+- **Pinned protocol**: **Protocol 30** — the protocol the manifests above require (`soroban-sdk` `30.1.0`, `stellar-xdr` `30.0.0`), and the only protocol this workspace is built and tested against in CI.
+- **Observed live protocol**: mainnet 29, testnet 30 — observed 2026-11-21. This records what the two public networks run today; it is not a capability claim, this workspace stays pinned to 30, and the **Untested** rows below stay untested.
 - **Re-checking the observation**: CI never runs these commands and never opens a socket, so they are written down here for the day the numbers above need re-deriving by hand.
 
   ```bash
@@ -109,7 +109,7 @@ A row marked **Supported** means: every workspace crate builds and passes `cargo
 | SDK Version     | Protocol Version | Status        | Notes                                                                                                                                                                                                                                                                                                                                                                                                               |
 | :-------------- | :--------------- | :------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Older than the pinned line** | Older protocol | **Untested**  | Older protocols may use different transaction/resource schemas. |
-| **`29.0.x`**    | `28`             | **Supported** | Matches the pinned `soroban-sdk` `29.0.1` and `stellar-xdr` `28.0.0` manifest dependencies. |
+| **`30.0.x`**    | `30`             | **Supported** | Matches the pinned `soroban-sdk` `30.1.0` and `stellar-xdr` `30.0.0` manifest dependencies. |
 | **Future SDK/XDR versions** | Future protocol | **Untested**  | Future protocol upgrades or XDR schema changes may break parsing. |
 
 ---
