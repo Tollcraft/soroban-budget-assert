@@ -782,22 +782,46 @@ pub(crate) fn limit_for_metric(func_config: &FunctionConfig, metric: &str) -> Op
     }
 }
 
-/// Verifies that all configured limits correspond to metrics that were actually measured.
+/// Reports the memory measurement of one successful simulation and returns
+/// whether it breached the configured `mem_limit`.
 ///
-/// If a limit is configured for a metric that the simulation did not measure
-/// (e.g., `mem_limit` is configured, but the RPC simulation did not provide `memory_bytes`),
-/// this returns an error rather than silently passing the check.
-#[allow(dead_code)]
-pub(crate) fn verify_configured_limits_measured(
-    func_config: &FunctionConfig,
-    memory_measured: bool,
-) -> Result<()> {
-    if func_config.mem_limit.is_some() && !memory_measured {
-        return Err(Error::Message(
-            "configured `mem_limit` cannot be enforced because Memory Bytes was not measured for this simulation".into(),
-        ));
-    }
-    Ok(())
+/// Memory is the one metric an RPC may omit (`result.cost.memBytes`). In
+/// `--check` mode a `mem_limit` that cannot be enforced for that reason is
+/// called out on stderr, so that a passing check is never mistaken for an
+/// enforced memory limit.
+pub(crate) fn push_memory_report(
+    reports: &mut Vec<CostReport>,
+    package_name: &str,
+    function: &str,
+    func_config: Option<&FunctionConfig>,
+    memory_bytes: Option<u32>,
+    check: bool,
+) -> bool {
+    let metric = "Memory Bytes";
+    let limit = func_config.and_then(|cfg| limit_for_metric(cfg, metric));
+    let Some(memory_bytes) = memory_bytes else {
+        if let (true, Some(limit)) = (check, limit) {
+            eprintln!("{}", unenforced_mem_limit_warning(function, limit));
+        }
+        return false;
+    };
+    let (entry_limit, pass) = evaluate_check(memory_bytes, limit);
+    reports.push(CostReport {
+        package: package_name.to_string(),
+        function: function.to_string(),
+        metric,
+        value: Some(memory_bytes),
+        limit: entry_limit,
+        pass,
+    });
+    pass == Some(false)
+}
+
+fn unenforced_mem_limit_warning(function: &str, limit: u64) -> String {
+    format!(
+        "Warning: mem_limit = {limit} for '{function}' was NOT enforced: \
+         the RPC simulation did not report memory bytes"
+    )
 }
 
 /// Given a measured value and an optional configured limit, returns the
@@ -2619,21 +2643,15 @@ fn run() -> Result<i32> {
                             pass,
                         });
                     }
-                    if let Some(memory_bytes) = memory_bytes {
-                        let metric = "Memory Bytes";
-                        let limit = func_config.and_then(|cfg| limit_for_metric(cfg, metric));
-                        let (entry_limit, pass) = evaluate_check(memory_bytes, limit);
-                        if pass == Some(false) {
-                            checks_failed = true;
-                        }
-                        reports.push(CostReport {
-                            package: contract.package_name.clone(),
-                            function: function.clone(),
-                            metric,
-                            value: Some(memory_bytes),
-                            limit: entry_limit,
-                            pass,
-                        });
+                    if push_memory_report(
+                        &mut reports,
+                        &contract.package_name,
+                        function,
+                        func_config,
+                        memory_bytes,
+                        args.check,
+                    ) {
+                        checks_failed = true;
                     }
 
                     // -- Optional Stellar CLI validation --
@@ -3956,18 +3974,54 @@ mem_limit = 20000
     }
 
     #[test]
-    fn mem_limit_not_measured_case_errors() {
-        let toml_str = r#"
-[functions.do_expensive_work]
-mem_limit = 50000
-"#;
-        let config: BudgetToml = toml::from_str(toml_str).unwrap();
-        let func = config.functions.get("do_expensive_work").unwrap();
-        assert!(verify_configured_limits_measured(func, true).is_ok());
-        let err = verify_configured_limits_measured(func, false).unwrap_err();
-        assert!(err
-            .to_string()
-            .contains("configured `mem_limit` cannot be enforced"));
+    fn push_memory_report_enforces_mem_limit_when_measured() {
+        let config: BudgetToml =
+            toml::from_str("[functions.do_expensive_work]\nmem_limit = 50000\n").unwrap();
+        let func = config.functions.get("do_expensive_work");
+
+        let mut reports = Vec::new();
+        assert!(!push_memory_report(
+            &mut reports,
+            "pkg",
+            "do_expensive_work",
+            func,
+            Some(50_000),
+            true
+        ));
+        assert!(push_memory_report(
+            &mut reports,
+            "pkg",
+            "do_expensive_work",
+            func,
+            Some(50_001),
+            true
+        ));
+        assert_eq!(reports.len(), 2);
+        assert_eq!(reports[0].pass, Some(true));
+        assert_eq!(reports[1].pass, Some(false));
+        assert_eq!(reports[1].limit, Some(50_000));
+    }
+
+    #[test]
+    fn push_memory_report_adds_no_row_when_not_measured() {
+        let config: BudgetToml =
+            toml::from_str("[functions.do_expensive_work]\nmem_limit = 50000\n").unwrap();
+        let func = config.functions.get("do_expensive_work");
+
+        let mut reports = Vec::new();
+        assert!(!push_memory_report(
+            &mut reports,
+            "pkg",
+            "do_expensive_work",
+            func,
+            None,
+            true
+        ));
+        assert!(reports.is_empty());
+
+        let warning = unenforced_mem_limit_warning("do_expensive_work", 50_000);
+        assert!(warning.contains("mem_limit = 50000"), "{warning}");
+        assert!(warning.contains("NOT enforced"), "{warning}");
     }
 
     #[test]

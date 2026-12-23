@@ -954,7 +954,7 @@ initial_backoff_secs = 2
 
 - `network`, `source` — defaults for the corresponding CLI flags.
 - `[functions.<name>].args` — arguments injected when simulating that exported function. Functions without an entry are simulated with no arguments; if a required argument is missing, the simulation fails with a warning and that function is skipped.
-- `[functions.<name>].cpu_limit`, `.mem_limit`, `.read_limit`, `.write_limit` — inclusive upper bounds for simulated CPU instructions, memory bytes, read bytes, and write bytes. Enforced only when `--check` is passed. A missing field means "not enforced" for that metric.
+- `[functions.<name>].cpu_limit`, `.mem_limit`, `.read_limit`, `.write_limit` — inclusive upper bounds for simulated CPU instructions, memory bytes, read bytes, and write bytes. Enforced only when `--check` is passed. A missing field means "not enforced" for that metric. If the RPC response omits memory bytes, `--check` prints a warning that `mem_limit` was not enforced.
 
 ### `[retry]`: transient-failure retry policy
 

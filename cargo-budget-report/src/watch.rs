@@ -561,6 +561,7 @@ fn run_measurement_pass(
                     instructions,
                     read_bytes,
                     write_bytes,
+                    memory_bytes,
                     ..
                 } => {
                     let measured = MeasuredResources {
@@ -593,6 +594,16 @@ fn run_measurement_pass(
                             limit: entry_limit,
                             pass,
                         });
+                    }
+                    if crate::push_memory_report(
+                        &mut reports,
+                        &package.name,
+                        &function,
+                        func_config,
+                        memory_bytes,
+                        args.check,
+                    ) {
+                        checks_failed = true;
                     }
                 }
                 crate::SimulationOutcome::Failed(failure) => {
