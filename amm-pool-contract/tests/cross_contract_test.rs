@@ -10,7 +10,15 @@ use amm_pool_contract::{ConstantProductPool, ConstantProductPoolClient, HelperCo
 use budget_macros::budget_cpu_lt;
 use soroban_sdk::{Address, Env};
 
+/// Measures the local raw-Rust CPU and memory cost of 10,000 cross-contract
+/// calls. Prints figures only and asserts nothing.
+///
+/// Run it deliberately with:
+/// ```bash
+/// cargo test -p amm-pool-contract --test cross_contract_test test_cross_contract_raw_rust -- --ignored --nocapture
+/// ```
 #[test]
+#[ignore]
 fn test_cross_contract_raw_rust() {
     let env = Env::default();
     let helper_address: Address = env.register(HelperContract, ());
@@ -31,8 +39,7 @@ fn test_cross_contract_raw_rust() {
 fn test_cross_contract_wasm() {
     let env = Env::default();
 
-    let wasm_path = "../target/wasm32v1-none/release/amm_pool_contract.wasm";
-    let wasm = std::fs::read(wasm_path).expect("WASM file not found, did you run cargo build?");
+    let wasm = common::load_contract_wasm("wasm32v1-none");
     let helper_address: Address = env.register(wasm.as_slice(), ());
     let contract_address: Address = env.register(wasm.as_slice(), ());
     let client = ConstantProductPoolClient::new(&env, &contract_address);
@@ -72,8 +79,7 @@ fn test_cross_contract_wasm() {
 fn test_cross_contract_macro_gated() {
     let env = Env::default();
 
-    let wasm_path = "../target/wasm32v1-none/release/amm_pool_contract.wasm";
-    let wasm = std::fs::read(wasm_path).expect("WASM file not found, did you run cargo build?");
+    let wasm = common::load_contract_wasm("wasm32v1-none");
     let helper_address: Address = env.register(wasm.as_slice(), ());
     let contract_address: Address = env.register(wasm.as_slice(), ());
     let client = ConstantProductPoolClient::new(&env, &contract_address);
@@ -84,7 +90,15 @@ fn test_cross_contract_macro_gated() {
     client.do_cross_contract_work(&helper_address, &100);
 }
 
+/// Measures the local raw-Rust CPU and memory cost of 5,000 cross-contract
+/// calls. Prints figures only and asserts nothing.
+///
+/// Run it deliberately with:
+/// ```bash
+/// cargo test -p amm-pool-contract --test cross_contract_test test_cross_contract_address_raw_rust -- --ignored --nocapture
+/// ```
 #[test]
+#[ignore]
 fn test_cross_contract_address_raw_rust() {
     let env = Env::default();
     let contract_address: Address = env.register(ConstantProductPool, ());
