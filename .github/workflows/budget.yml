@@ -49,8 +49,8 @@ jobs:
       # a multi-minute `cargo install` on every run; the checksum pins the asset.
       - name: Install Stellar CLI
         env:
-          STELLAR_CLI_VERSION: 28.1.0
-          STELLAR_CLI_SHA256: c1680deee94301d33ada7a17f98411e642a4248c727afbd2e43050d345746462
+          STELLAR_CLI_VERSION: 30.1.0
+          STELLAR_CLI_SHA256: 3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b
         run: |
           set -euo pipefail
           archive="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
