@@ -21,7 +21,7 @@ updates:
       # and REMOVE THE ENTRY as its issue lands, so routine updates resume. While
       # an entry is here that crate gets no automated updates at all. Security
       # advisories ARE covered by the cargo-deny workflow (.github/workflows/
-      # security.yml) which runs weekly and on every push/PR — see deny.toml.
+      # security.yml) which runs daily and on every push/PR — see deny.toml.
       #
       # `soroban-sdk` / `stellar-xdr` (#382) and `cargo_metadata` (0.18 -> 0.23,
       # #469) have landed and their entries were removed, so routine updates
