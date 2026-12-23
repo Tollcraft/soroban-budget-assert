@@ -26,8 +26,11 @@ mod contract_exports;
 use contract_exports::not_a_cdylib_message;
 
 #[test]
-fn not_a_cdylib_message_with_empty_package_returns_empty_string() {
-    assert_eq!(not_a_cdylib_message(""), "");
+fn not_a_cdylib_message_with_empty_package_still_names_cdylib() {
+    let message = not_a_cdylib_message("");
+
+    assert!(message.contains("Package ''"), "got: {message}");
+    assert!(message.contains("cdylib"), "got: {message}");
 }
 
 #[test]

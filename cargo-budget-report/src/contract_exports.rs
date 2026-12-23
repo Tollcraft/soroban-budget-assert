@@ -102,9 +102,6 @@ impl ExportScan {
 /// Message for a workspace crate that depends on `soroban-sdk` but is not
 /// built as a `cdylib`, so no WASM is produced and it is skipped entirely.
 pub fn not_a_cdylib_message(package: &str) -> String {
-    if package.is_empty() {
-        return String::new();
-    }
     format!(
         "Package '{package}' depends on soroban-sdk but its `[lib] crate-type` \
          does not include `cdylib`, so it produces no WASM and cannot be measured. \
